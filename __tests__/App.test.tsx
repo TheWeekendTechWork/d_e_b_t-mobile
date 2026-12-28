@@ -1,5 +1,11 @@
 import React from 'react';
-import {NativeModules, Pressable, RefreshControl, Text} from 'react-native';
+import {
+  AppState,
+  NativeModules,
+  Pressable,
+  RefreshControl,
+  Text,
+} from 'react-native';
 import {act, create, ReactTestRenderer} from 'react-test-renderer';
 import App from '../App';
 
@@ -17,9 +23,7 @@ const labels = () =>
     .flat()
     .join('');
 const buttons = () =>
-  app.root
-    .findAllByType(Pressable)
-    .filter(b => b.props.accessibilityLabel !== 'Refresh');
+  app.root.findAllByType(Pressable).filter(b => !b.props.accessibilityLabel);
 beforeEach(() => {
   global.fetch = request;
 });
@@ -153,7 +157,11 @@ test('offers retry after connection failure', async () => {
 });
 
 test('cloud mode handles scheduled checks, manual refresh and cached results without USB', async () => {
-  jest.useFakeTimers();
+  jest.useFakeTimers({
+    doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'],
+  });
+  const changes = jest.mocked(AppState.addEventListener);
+  changes.mockClear();
   const data = {
     accounts: [
       {
@@ -177,11 +185,25 @@ test('cloud mode handles scheduled checks, manual refresh and cached results wit
     });
     expect(labels()).toContain('28 Feb');
     expect(labels()).not.toContain('Booked');
-    expect(read).toHaveBeenCalledWith(false);
+    expect(read).toHaveBeenCalledWith(true);
     await act(async () => {
       jest.advanceTimersByTime(21600000);
     });
     expect(read).toHaveBeenCalledTimes(2);
+    const listener = changes.mock.calls.find(
+      ([event]) => event === 'change',
+    )![1];
+    await act(async () => {
+      listener('background');
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(12 * 3600000);
+    });
+    expect(read).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      listener('active');
+    });
+    expect(read).toHaveBeenCalledTimes(3);
     read.mockResolvedValue(JSON.stringify({...data, stale: true}));
     await act(async () =>
       app.root.findByProps({accessibilityLabel: 'Refresh'}).props.onPress(),
@@ -194,4 +216,27 @@ test('cloud mode handles scheduled checks, manual refresh and cached results wit
     delete NativeModules.DebtCloud;
     jest.useRealTimers();
   }
+});
+
+test('dock and developer panels keep the dashboard loaded', async () => {
+  request.mockResolvedValue(snapshot([account]));
+  await act(async () => {
+    app = create(<App />);
+  });
+  const tap = (accessibilityLabel: string) =>
+    act(async () => {
+      app.root.findByProps({accessibilityLabel}).props.onPress();
+    });
+  for (const name of ['Accounts', 'VisualAction', 'Transactions']) {
+    await tap(name);
+    expect(labels()).toContain('Coming soon');
+    expect(labels()).toContain('123.45');
+    await tap('Close');
+  }
+  await tap('Me?');
+  expect(labels()).toContain('Jairam@JAVV a.k.a JRM');
+  expect(labels()).toContain('29 December 2026');
+  await tap('Close');
+  await tap('Dashboard');
+  expect(request).toHaveBeenCalledTimes(1);
 });

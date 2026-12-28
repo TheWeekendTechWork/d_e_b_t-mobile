@@ -40,10 +40,14 @@ Keystore key. Anyone with access to the unlocked app can view the cached
 data even after token expiry. Clear app storage to remove it and return
 to USB mode. Clearing storage does not revoke a token at Turso.
 
-Android WorkManager requests a refresh every six hours with network access.
-Android may defer work when offline or asleep. Opening the app checks cache
-age and calendar day. A failed refresh shows the last saved timestamp.
-The laptop can remain off after setup.
+Opening or resuming the app refreshes the ledger. While the app stays
+active it refreshes every six hours. Leaving the foreground stops the timer.
+Version 1.2 cancels the older background job on launch. A failed refresh
+shows the last saved timestamp. The laptop can remain off after setup.
+
+Dashboard is the home screen. Accounts, VisualAction and Transactions in
+the bottom dock show a Coming soon panel. Account rows on the dashboard
+still open their read-only history. Tap Me? for developer information.
 
 ## Optional USB mode for unprovisioned devices
 
