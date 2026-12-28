@@ -1,0 +1,125 @@
+package com.debtcompanion
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import androidx.work.*
+import com.facebook.react.*
+import com.facebook.react.bridge.*
+import com.facebook.react.uimanager.ViewManager
+import java.net.URL
+import java.security.KeyStore
+import java.text.SimpleDateFormat
+import java.util.*
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import javax.crypto.*
+import javax.crypto.spec.GCMParameterSpec
+import javax.net.ssl.HttpsURLConnection
+import org.json.*
+
+object Cloud {
+    private const val alias = "debt.mobile"
+    private fun prefs(c: Context) = c.getSharedPreferences("cloud", Context.MODE_PRIVATE)
+    fun configured(c: Context) = prefs(c).contains("access")
+    private fun key(): SecretKey {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        return store.getKey(alias, null) as? SecretKey ?: KeyGenerator.getInstance("AES", "AndroidKeyStore").run {
+            init(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes("GCM").setEncryptionPaddings("NoPadding").build())
+            generateKey()
+        }
+    }
+    private fun seal(value: String): String {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, key())
+        return android.util.Base64.encodeToString(cipher.iv + cipher.doFinal(value.toByteArray()), 2)
+    }
+    private fun read(c: Context, name: String): JSONObject? {
+        val raw = prefs(c).getString(name, null) ?: return null
+        val bytes = android.util.Base64.decode(raw, 2)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes, 0, 12))
+        return JSONObject(String(cipher.doFinal(bytes, 12, bytes.size - 12)))
+    }
+    @Synchronized fun setup(c: Context, json: JSONObject) {
+        require(json.getString("host").matches(Regex("[a-z0-9-]+([.][a-z0-9-]+)?[.]turso[.]io")))
+        require(json.getString("token").isNotBlank())
+        val result = fetch(c, json)
+        check(prefs(c).edit().clear().putString("access",seal(json.toString()))
+            .putString("snapshot",seal(result.toString())).commit())
+        schedule(c)
+    }
+    fun schedule(c: Context) {
+        val request = PeriodicWorkRequest.Builder(CloudWorker::class.java,6,TimeUnit.HOURS)
+            .setInitialDelay(6,TimeUnit.HOURS)
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
+        WorkManager.getInstance(c).enqueueUniquePeriodicWork("ledger", ExistingPeriodicWorkPolicy.KEEP, request)
+    }
+    private fun today() = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+    private fun fetch(c: Context, access: JSONObject): JSONObject {
+        val day = today()
+        val sql = c.assets.open("snapshot.sql").bufferedReader().use { it.readText() }
+        val arg = JSONObject().put("type","text").put("value",day)
+        val stmt = JSONObject().put("sql",sql).put("args",JSONArray().put(arg))
+        val requests = JSONArray().put(JSONObject().put("type","execute").put("stmt",stmt))
+            .put(JSONObject().put("type","close"))
+        val url = URL("https://" + access.getString("host") + "/v2/pipeline")
+        val conn = url.openConnection() as HttpsURLConnection
+        try {
+            conn.instanceFollowRedirects = false
+            conn.connectTimeout = 10000
+            conn.readTimeout = 20000
+            conn.useCaches = false
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.setRequestProperty("Authorization","Bearer " + access.getString("token"))
+            conn.setRequestProperty("Content-Type","application/json")
+            conn.outputStream.use { it.write(JSONObject().put("requests",requests).toString().toByteArray()) }
+            check(conn.responseCode == 200)
+            val rows = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                .getJSONArray("results").getJSONObject(0).getJSONObject("response").getJSONObject("result").getJSONArray("rows")
+            val accounts = JSONArray()
+            for (i in 0 until rows.length()) {
+                accounts.put(JSONObject(rows.getJSONArray(i).getJSONObject(0).getString("value")))
+            }
+            return JSONObject().put("today",day).put("accounts",accounts).put("updated",System.currentTimeMillis())
+        } finally { conn.disconnect() }
+    }
+    @Synchronized fun load(c: Context, force: Boolean, offline: Boolean): JSONObject {
+        val cache = read(c,"snapshot")
+        val age = System.currentTimeMillis() - (cache?.getLong("updated") ?: 0L)
+        if (!force && cache != null && age in 0L until 21600000L && cache.getString("today")==today()) return cache
+        try {
+            val result = fetch(c,requireNotNull(read(c,"access")))
+            check(prefs(c).edit().putString("snapshot",seal(result.toString())).commit())
+            return result
+        } catch (e: Exception) {
+            if (offline && cache != null) return cache.put("stale",true)
+            throw e
+        }
+    }
+}
+
+class CloudWorker(c: Context, params: WorkerParameters): Worker(c,params) {
+    override fun doWork(): Result = try {
+        Cloud.load(applicationContext,true,false)
+        Result.success()
+    } catch (_: Exception) { Result.retry() }
+}
+
+class CloudModule(private val c: ReactApplicationContext): ReactContextBaseJavaModule(c) {
+    private val executor = Executors.newSingleThreadExecutor()
+    override fun getName() = "DebtCloud"
+    @ReactMethod fun snapshot(force: Boolean, promise: Promise) {
+        executor.execute {
+            try {
+                promise.resolve(if (Cloud.configured(c)) Cloud.load(c,force,true).toString() else null)
+            } catch (_: Exception) { promise.reject("SYNC","Cannot refresh ledger") }
+        }
+    }
+}
+class CloudPackage: ReactPackage {
+    override fun createNativeModules(c: ReactApplicationContext) = listOf<NativeModule>(CloudModule(c))
+    override fun createViewManagers(c: ReactApplicationContext) = emptyList<ViewManager<*,*>>()
+}

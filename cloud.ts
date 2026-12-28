@@ -1,0 +1,106 @@
+import {NativeModules} from 'react-native';
+import {loadSnapshot, Snapshot} from './Dashboard';
+import {loadLedger, Ledger} from './ledger';
+
+type CloudAccount = Omit<Snapshot['accounts'][number], 'schedules'> & {
+  account_type: string;
+  templates: [number, string, number, string, string, string][];
+  booked: [number, string][];
+  history: (Omit<
+    Ledger['entries'][number],
+    'amount' | 'transaction_type' | 'account_id'
+  > & {delta: number})[];
+};
+type CloudData = {
+  accounts: CloudAccount[];
+  today: string;
+  updated: number;
+  stale?: boolean;
+};
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+function advance(d: Date, frequency: string) {
+  if (frequency === 'daily' || frequency === 'weekly') {
+    d.setUTCDate(d.getUTCDate() + (frequency === 'daily' ? 1 : 7));
+    return;
+  }
+  const step = frequency === 'monthly' ? 1 : frequency === 'quarterly' ? 3 : 12;
+  const day = d.getUTCDate();
+  d.setUTCMonth(d.getUTCMonth() + step, 1);
+  const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0));
+  d.setUTCDate(Math.min(day, last.getUTCDate()));
+}
+function schedules(a: CloudAccount, today: string) {
+  const end = new Date(today);
+  end.setUTCDate(end.getUTCDate() + 30);
+  const booked = new Set(a.booked.map(([id, date]) => id + ':' + date));
+  return a.templates.map(
+    ([id, description, amount, start, frequency, posted]) => {
+      const dates: string[] = [];
+      const d = new Date(start);
+      if (frequency === 'daily' || frequency === 'weekly') {
+        const step = frequency === 'daily' ? 1 : 7;
+        const days = (Date.parse(today) - d.getTime()) / 86400000;
+        if (days >= 0) {
+          d.setUTCDate(d.getUTCDate() + (Math.floor(days / step) + 1) * step);
+        }
+      }
+      for (; d <= end; advance(d, frequency)) {
+        const date = iso(d);
+        if (date > today && date !== posted && !booked.has(id + ':' + date)) {
+          dates.push(date);
+        }
+      }
+      return {id, description, amount, dates};
+    },
+  );
+}
+export function convert(data: CloudData, details: boolean): Ledger | Snapshot {
+  const accounts = data.accounts.sort(
+    (a, b) => b.balance - a.balance || a.id - b.id,
+  );
+  if (!details) {
+    return {
+      today: data.today,
+      accounts: accounts.map(a => ({
+        ...a,
+        schedules: schedules(a, data.today),
+      })),
+    };
+  }
+  return {
+    accounts: accounts.map(a => ({
+      ...a,
+      archived: false,
+      current_balance: String(a.balance / 100),
+    })),
+    entries: accounts.flatMap(a =>
+      a.history.map(t => ({
+        ...t,
+        account_id: a.id,
+        transaction_type:
+          t.delta < 0 ? ('DEBIT' as const) : ('CREDIT' as const),
+        amount: String(Math.abs(t.delta) / 100),
+      })),
+    ),
+  };
+}
+export async function readView(
+  details: boolean,
+  force: boolean,
+  signal: AbortSignal,
+) {
+  const raw = await NativeModules.DebtCloud?.snapshot(force);
+  if (raw) {
+    const data: CloudData = JSON.parse(raw);
+    return {
+      view: convert(data, details),
+      updated: data.updated,
+      stale: !!data.stale,
+    };
+  }
+  return {
+    view: await (details ? loadLedger(signal) : loadSnapshot(signal)),
+    updated: 0,
+    stale: false,
+  };
+}

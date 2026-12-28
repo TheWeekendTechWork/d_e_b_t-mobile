@@ -222,7 +222,7 @@ const row = {
 } as const;
 const s = StyleSheet.create({
   row,
-  hero: {padding: 20, borderRadius: 24, backgroundColor: '#113e38'},
+  hero: {padding: 20, borderRadius: 16, backgroundColor: '#0F5526'},
   muted: {color: '#c3ded7', fontSize: 13},
   total: {
     fontSize: 36,
@@ -240,9 +240,9 @@ const s = StyleSheet.create({
     marginVertical: 14,
   },
   inBar: {backgroundColor: '#96efc3'},
-  outBar: {backgroundColor: '#ffb592'},
+  outBar: {backgroundColor: '#F2A65A'},
   mint: {color: '#96efc3'},
-  peach: {color: '#ffb592'},
+  peach: {color: '#F2A65A'},
   half: {width: '48%'},
   value: {color: 'white', fontWeight: '600', fontSize: 18, marginTop: 4},
   net: {
@@ -256,7 +256,7 @@ const s = StyleSheet.create({
   block: {
     marginTop: 18,
     backgroundColor: 'white',
-    borderRadius: 20,
+    borderRadius: 16,
     paddingHorizontal: 16,
     paddingTop: 16,
     paddingBottom: 6,
@@ -264,25 +264,25 @@ const s = StyleSheet.create({
   heading: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#172f2c',
+    color: '#17231B',
     marginBottom: 10,
   },
-  label: {fontWeight: '600', fontSize: 15, color: '#172f2c'},
-  meta: {color: '#566964', fontSize: 12, lineHeight: 22, marginBottom: 6},
+  label: {fontWeight: '600', fontSize: 15, color: '#17231B'},
+  meta: {color: '#59665D', fontSize: 12, lineHeight: 22, marginBottom: 6},
   line: {
     ...row,
-    borderTopColor: '#e8ece9',
+    borderTopColor: '#E4E8E1',
     borderTopWidth: 1,
     paddingVertical: 13,
   },
   details: {flex: 1, marginRight: 8},
-  green: {color: '#087252', fontWeight: '600'},
+  green: {color: '#146B32', fontWeight: '600'},
   badge: {
     width: 34,
     height: 34,
     borderRadius: 17,
     marginRight: 10,
-    backgroundColor: '#def6ea',
+    backgroundColor: '#E6F0EA',
     alignItems: 'center',
     justifyContent: 'center',
   },
