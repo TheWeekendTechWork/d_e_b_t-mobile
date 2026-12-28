@@ -1,0 +1,53 @@
+name: Mobile security
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@ebcb37d84df9ac7f6d8499870d7b519060d3c7f1
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: actions/setup-python@bb5e5575e12eb054fcabfc659449102a2e4d0c9d
+        with:
+          python-version: '3.13'
+      - name: Scan tracked files and Python code
+        run: |
+          python -m pip install -r requirements-security.txt
+          python tools/check_security.py
+          bandit -r . -x ./.git,./node_modules,./android -ll
+      - name: Dependency audit and Metro compatibility
+        run: |
+          npm ci --ignore-scripts --no-audit
+          npm audit --audit-level=moderate
+          node tools/check-metro.cjs
+      - name: Tests and static checks
+        run: |
+          npm run lint -- --max-warnings 0
+          npx --no-install tsc --noEmit
+          npm test -- --runInBand --watchman=false
+          python -m unittest test_snapshot
+      - uses: actions/setup-java@b56ac6b525152af1c4d92b3c8b41a3d9746ef98c
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Android release lint and unsigned build
+        working-directory: android
+        run: ./gradlew --no-daemon lintRelease assembleRelease

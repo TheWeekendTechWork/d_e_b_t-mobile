@@ -10,7 +10,8 @@
   },
   "dependencies": {
     "react": "19.0.0",
-    "react-native": "0.78.3"
+    "react-native": "0.78.3",
+    "image-size": "file:tools/metro-image-size"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
@@ -33,6 +34,15 @@
     "typescript": "5.0.4"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22.13"
+  },
+  "overrides": {
+    "metro": {
+      "image-size": "$image-size"
+    },
+    "fast-xml-parser": "5.12.2",
+    "@typescript-eslint/typescript-estree": {
+      "minimatch": "11.0.28"
+    }
   }
 }
