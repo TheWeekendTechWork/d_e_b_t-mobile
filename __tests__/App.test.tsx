@@ -1,5 +1,11 @@
 import React from 'react';
-import {NativeModules, Pressable, RefreshControl, Text} from 'react-native';
+import {
+  AppState,
+  NativeModules,
+  Pressable,
+  RefreshControl,
+  Text,
+} from 'react-native';
 import {act, create, ReactTestRenderer} from 'react-test-renderer';
 import App from '../App';
 
@@ -17,9 +23,7 @@ const labels = () =>
     .flat()
     .join('');
 const buttons = () =>
-  app.root
-    .findAllByType(Pressable)
-    .filter(b => b.props.accessibilityLabel !== 'Refresh');
+  app.root.findAllByType(Pressable).filter(b => !b.props.accessibilityLabel);
 beforeEach(() => {
   global.fetch = request;
 });
@@ -96,7 +100,7 @@ test('aggregates paise, orders activity and shows recurring dates using only a d
   );
   expect(labels()).toContain('122.45');
   expect(labels()).toContain('-₹6.00');
-  expect(labels()).toMatch(/Fruit.*Coffee.*Rent.*1 Jan.*Rent.*15 Jan/);
+  expect(labels()).toMatch(/Fruit.*Coffee.*Rent.*2027-01-01.*Rent.*2027-01-15/);
   request.mockResolvedValue(snapshot([]));
   await act(async () => app.root.findByType(RefreshControl).props.onRefresh());
   expect(labels()).toContain('No active accounts');
@@ -131,7 +135,9 @@ test('switches active accounts, shows server balances and refreshes', async () =
   await act(async () => {
     app = create(<App />);
   });
-  await act(async () => buttons()[0].props.onPress());
+  await act(async () =>
+    app.root.findByProps({accessibilityLabel: 'Accounts'}).props.onPress(),
+  );
   expect(labels()).toContain('123.45');
   expect(labels()).not.toMatch(/Closed|Refund/);
   await act(async () => buttons()[2].props.onPress());
@@ -153,7 +159,11 @@ test('offers retry after connection failure', async () => {
 });
 
 test('cloud mode handles scheduled checks, manual refresh and cached results without USB', async () => {
-  jest.useFakeTimers();
+  jest.useFakeTimers({
+    doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'],
+  });
+  const changes = jest.mocked(AppState.addEventListener);
+  changes.mockClear();
   const data = {
     accounts: [
       {
@@ -175,13 +185,27 @@ test('cloud mode handles scheduled checks, manual refresh and cached results wit
     await act(async () => {
       app = create(<App />);
     });
-    expect(labels()).toContain('28 Feb');
+    expect(labels()).toContain('2026-02-28');
     expect(labels()).not.toContain('Booked');
-    expect(read).toHaveBeenCalledWith(false);
+    expect(read).toHaveBeenCalledWith(true);
     await act(async () => {
       jest.advanceTimersByTime(21600000);
     });
     expect(read).toHaveBeenCalledTimes(2);
+    const listener = changes.mock.calls.find(
+      ([event]) => event === 'change',
+    )![1];
+    await act(async () => {
+      listener('background');
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(12 * 3600000);
+    });
+    expect(read).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      listener('active');
+    });
+    expect(read).toHaveBeenCalledTimes(3);
     read.mockResolvedValue(JSON.stringify({...data, stale: true}));
     await act(async () =>
       app.root.findByProps({accessibilityLabel: 'Refresh'}).props.onPress(),
@@ -193,5 +217,79 @@ test('cloud mode handles scheduled checks, manual refresh and cached results wit
   } finally {
     delete NativeModules.DebtCloud;
     jest.useRealTimers();
+  }
+});
+
+test('dock and developer panels keep the dashboard loaded', async () => {
+  request.mockResolvedValue(snapshot([account]));
+  await act(async () => {
+    app = create(<App />);
+  });
+  const tap = (accessibilityLabel: string) =>
+    act(async () => {
+      app.root.findByProps({accessibilityLabel}).props.onPress();
+    });
+  for (const name of ['VisualAction', 'Transactions']) {
+    await tap(name);
+    expect(labels()).toContain('Coming soon');
+    expect(labels()).toContain('123.45');
+    await tap('Close');
+  }
+  await tap('Me?');
+  expect(labels()).toContain('Jairam@JAVV a.k.a JRM');
+  expect(labels()).toContain('29 December 2026');
+  await tap('Close');
+  await tap('Dashboard');
+  expect(request).toHaveBeenCalledTimes(1);
+});
+
+test('cloud drill-down and expiring token guide are read only', async () => {
+  const data = {
+    today: '2026-12-29',
+    updated: Date.now(),
+    accounts: [
+      {
+        ...account,
+        activity: [
+          [
+            1,
+            '2026-12-29',
+            '2026-12-29',
+            'Espresso',
+            -12500,
+            2,
+            'Coffee',
+            'Expenditure',
+          ],
+        ],
+        templates: [],
+        booked: [],
+        history: [],
+      },
+    ],
+  };
+  NativeModules.DebtCloud = {
+    snapshot: async () => JSON.stringify(data),
+    expiry: async () => Date.now() + 3 * 86400000,
+  };
+  try {
+    await act(async () => {
+      app = create(<App />);
+    });
+    expect(labels()).toContain('Renewal guide');
+    const tap = async (accessibilityLabel: string) => {
+      await act(async () =>
+        app.root.findByProps({accessibilityLabel}).props.onPress(),
+      );
+    };
+    await tap('Renew token');
+    expect(labels()).toContain('python3 provision.py');
+    await tap('Close');
+    await tap('7D');
+    await tap('View Expenditure');
+    expect(labels()).toContain('2026-12-29 · Wallet · Coffee');
+    expect(request).not.toHaveBeenCalled();
+  } finally {
+    delete NativeModules.DebtCloud;
   }
 });

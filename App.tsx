@@ -2,6 +2,7 @@ import React, {useEffect, useState} from 'react';
 import {
   ActivityIndicator,
   AppState,
+  NativeModules,
   BackHandler,
   Pressable,
   RefreshControl,
@@ -14,6 +15,8 @@ import {
 import {Dashboard, Snapshot} from './Dashboard';
 import {Ledger, money} from './ledger';
 
+import {Dock, InfoPanel, Panel} from './Navigation';
+import {renewal} from './renewal';
 import {readView} from './cloud';
 
 export default function App() {
@@ -44,24 +47,46 @@ function Screen({
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
-  const [revision, setRevision] = useState({force: false});
+  const [expiry, setExpiry] = useState<number | null>(null);
+  const reminder = expiry === null ? null : renewal(expiry);
+  const [panel, setPanel] = useState<Panel>();
+  const [revision, setRevision] = useState<{force: boolean} | null>(() =>
+    AppState.currentState === 'background'
+      ? null
+      : {force: initial === undefined},
+  );
   const [sync, setSync] = useState<{updated: number; stale: boolean}>();
   const refresh = () => setRevision({force: true});
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
-      if (state === 'active') {
-        setRevision({force: false});
-      }
+      setRevision(state === 'active' ? {force: true} : null);
     });
-    const timer = setInterval(() => setRevision({force: false}), 6 * 3600000);
-    return () => {
-      clearInterval(timer);
-      subscription.remove();
-    };
+    return () => subscription.remove();
   }, []);
+  const active = revision !== null;
   useEffect(() => {
+    if (!active) {
+      return;
+    }
+    const timer = setInterval(
+      () => setRevision(prev => prev && {force: true}),
+      6 * 3600000,
+    );
+    return () => clearInterval(timer);
+  }, [active]);
+  useEffect(() => {
+    if (!revision) {
+      return;
+    }
     const controller = new AbortController();
     let current = true;
+    NativeModules.DebtCloud?.expiry?.()
+      .then((value: number | null) => {
+        if (current) {
+          setExpiry(value);
+        }
+      })
+      .catch(() => {});
     const timer = setTimeout(() => controller.abort(), 12000);
     setLoading(true);
     setFailed(false);
@@ -79,8 +104,6 @@ function Screen({
       .catch(() => {
         if (current) {
           setFailed(true);
-          setLedger(undefined);
-          setSnapshot(undefined);
         }
       })
       .finally(() => {
@@ -102,6 +125,35 @@ function Screen({
   return (
     <View style={s.page}>
       <StatusBar backgroundColor="#F5F7F2" barStyle="dark-content" />
+      <View style={s.header}>
+        <Text style={s.brand}>D.E.B.T.</Text>
+        <Pressable
+          accessibilityLabel="Me?"
+          accessibilityRole="button"
+          style={s.me}
+          onPress={() => setPanel('Me?')}>
+          <Text style={s.name}>Me?</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Refresh"
+          disabled={loading}
+          onPress={refresh}
+          style={({pressed}) => [s.action, pressed && s.pressed]}>
+          <Text style={s.actionText}>
+            {loading ? 'Refreshing…' : '↻  Refresh'}
+          </Text>
+        </Pressable>
+      </View>
+      {reminder?.due && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Renew token"
+          style={s.notice}
+          onPress={() => setPanel('Me?')}>
+          <Text style={s.warning}>{reminder.message} · Renewal guide →</Text>
+        </Pressable>
+      )}
       <ScrollView
         contentContainerStyle={s.body}
         refreshControl={
@@ -110,19 +162,6 @@ function Screen({
             onRefresh={refresh}
           />
         }>
-        <View style={s.row}>
-          <Text style={s.brand}>D.E.B.T.</Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Refresh"
-            disabled={loading}
-            onPress={refresh}
-            style={({pressed}) => [s.action, pressed && s.pressed]}>
-            <Text style={s.actionText}>
-              {loading ? 'Refreshing…' : '↻  Refresh'}
-            </Text>
-          </Pressable>
-        </View>
         {sync && (
           <Text style={sync.stale ? s.warning : s.meta}>
             {sync.updated
@@ -221,10 +260,48 @@ function Screen({
           </>
         )}
       </ScrollView>
+      <Dock
+        active={initial === undefined ? 'Dashboard' : 'Accounts'}
+        onSelect={name => {
+          if (name === 'Dashboard') {
+            if (initial !== undefined) {
+              navigate();
+            }
+          } else if (name === 'Accounts') {
+            if (initial === undefined) {
+              navigate(snapshot?.accounts[0]?.id ?? 0);
+            }
+          } else {
+            setPanel(name);
+          }
+        }}
+      />
+      {panel && (
+        <InfoPanel
+          reminder={reminder}
+          panel={panel}
+          close={() => setPanel(undefined)}
+        />
+      )}
     </View>
   );
 }
 const s = StyleSheet.create({
+  notice: {paddingHorizontal: 20, paddingBottom: 10},
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 8,
+    gap: 10,
+  },
+  me: {
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    borderRadius: 16,
+    backgroundColor: 'rgba(20,107,50,0.11)',
+  },
   back: {paddingTop: 18, paddingBottom: 6},
   action: {
     backgroundColor: '#000000',
@@ -236,13 +313,13 @@ const s = StyleSheet.create({
   actionText: {color: 'white', fontWeight: '600'},
   warning: {color: '#B23A3A', marginTop: 8},
   page: {flex: 1, backgroundColor: '#F5F7F2'},
-  body: {padding: 20, paddingTop: 32, paddingBottom: 60},
+  body: {padding: 20, paddingTop: 0, paddingBottom: 24},
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  brand: {fontWeight: '900', letterSpacing: 2, color: '#146B32'},
+  brand: {flex: 1, fontWeight: '900', letterSpacing: 2, color: '#146B32'},
   title: {
     fontWeight: '700',
     fontSize: 34,
