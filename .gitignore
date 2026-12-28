@@ -32,7 +32,6 @@ local.properties
 *.hprof
 .cxx/
 *.keystore
-!debug.keystore
 .kotlin/
 
 # node.js
@@ -82,3 +81,10 @@ __pycache__/
 *.sqlite*
 *.key
 *.pem
+
+*.jks
+*.p12
+*.token
+*.aab
+*.apk
+*.sqlite3

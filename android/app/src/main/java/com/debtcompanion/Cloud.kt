@@ -132,6 +132,7 @@ class CloudModule(private val c: ReactApplicationContext): ReactContextBaseJavaM
     @ReactMethod fun snapshot(force: Boolean, promise: Promise) {
         executor.execute {
             try {
+                check((c.currentActivity as? MainActivity)?.unlocked == true)
                 check(c.lifecycleState == com.facebook.react.common.LifecycleState.RESUMED)
                 promise.resolve(if (Cloud.configured(c)) Cloud.load(c,force).toString() else null)
             } catch (_: Exception) { promise.reject("SYNC","Cannot refresh ledger") }

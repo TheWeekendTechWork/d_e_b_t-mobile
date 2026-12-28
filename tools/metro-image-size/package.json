@@ -1,0 +1,8 @@
+{
+  "name": "image-size",
+  "version": "1.2.1-compat.1",
+  "private": true,
+  "dependencies": {
+    "image-size-modern": "npm:image-size@2.4.0"
+  }
+}

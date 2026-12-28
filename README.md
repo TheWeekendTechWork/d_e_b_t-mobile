@@ -11,6 +11,14 @@ The encrypted cloud snapshot includes active and archived accounts' transaction
 dates, descriptions, category information and amounts for local filtering
 and drill-downs. Use Refresh or pull down for fresh data.
 
+## Device security
+
+Set a secure Android screen lock before installing. D.E.B.T. requires a strong
+biometric or device credential on Android 11+ and a device credential on older
+versions. Leaving the app closes the ledger activity. An unlocked session
+is never saved across process restarts. Screenshots and recent previews are
+restricted. See [SECURITY.md](SECURITY.md) for limitations and PR checks.
+
 ## Build and install once
 
 Use Node 22, JDK 17, Android SDK platform 35, build tools 35.0.0 and
@@ -18,15 +26,15 @@ platform-tools on PATH. Set ANDROID_HOME. Connect one Android 7+ phone with
 USB debugging enabled and accept the computer's fingerprint. From the mobile repository root run
 
 ```sh
-npm ci
+npm ci --ignore-scripts
 adb devices
 cd android
-./gradlew assembleRelease
-adb install -r app/build/outputs/apk/release/app-release.apk
+./gradlew assembleLocal
+adb install -r app/build/outputs/apk/local/app-local.apk
 ```
 
 This local APK bundles JS and uses the Android SDK's local debug signing key.
-It needs no Metro server. Use a dedicated signing key before distribution.
+It needs no Metro server. Never distribute this local build. The separate assembleRelease task produces an unsigned APK for signing with a private release key.
 
 ## Turso over the internet
 

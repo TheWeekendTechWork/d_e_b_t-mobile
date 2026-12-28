@@ -13,10 +13,21 @@ class SetupProvider: ContentProvider() {
     override fun onCreate() = true
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         check(Binder.getCallingUid() == 2000 && mode == "w" && uri.path == "/access")
+        require(requireNotNull(context).getSystemService(android.app.KeyguardManager::class.java).isDeviceSecure)
         val pipe = ParcelFileDescriptor.createPipe()
         thread {
             try {
-                val body = ParcelFileDescriptor.AutoCloseInputStream(pipe[0]).bufferedReader().use { it.readText() }
+                val body = ParcelFileDescriptor.AutoCloseInputStream(pipe[0]).bufferedReader().use { reader ->
+                    val buffer = CharArray(16385)
+                    var length = 0
+                    while (length < buffer.size) {
+                        val count = reader.read(buffer, length, buffer.size - length)
+                        if (count == -1) break
+                        length += count
+                    }
+                    require(length < buffer.size)
+                    String(buffer, 0, length)
+                 }
                 Cloud.setup(requireNotNull(context), JSONObject(body))
             } catch (_: Exception) { /* Keep previous configuration on failure. */ }
         }
