@@ -1,9 +1,13 @@
+import type {Audit} from './accountModel';
 import {NativeModules} from 'react-native';
 import {loadSnapshot, Snapshot} from './Dashboard';
 import {loadLedger, Ledger} from './ledger';
 
 type CloudAccount = Omit<Snapshot['accounts'][number], 'schedules'> & {
   account_type: string;
+  archived?: number;
+  baseline?: number;
+  baselineAt?: string;
   templates: [number, string, number, string, string, string, string?][];
   booked: [number, string][];
   history: (Omit<
@@ -13,6 +17,7 @@ type CloudAccount = Omit<Snapshot['accounts'][number], 'schedules'> & {
 };
 type CloudData = {
   accounts: CloudAccount[];
+  events?: Audit[];
   today: string;
   updated: number;
   stale?: boolean;
@@ -29,9 +34,9 @@ function advance(d: Date, frequency: string) {
   const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0));
   d.setUTCDate(Math.min(day, last.getUTCDate()));
 }
-function schedules(a: CloudAccount, today: string) {
+function schedules(a: CloudAccount, today: string, horizon = 30) {
   const end = new Date(today);
-  end.setUTCDate(end.getUTCDate() + 30);
+  end.setUTCDate(end.getUTCDate() + horizon);
   const booked = new Set(a.booked.map(([id, date]) => id + ':' + date));
   return a.templates.map(
     ([id, description, amount, start, frequency, posted, category]) => {
@@ -61,18 +66,43 @@ export function convert(data: CloudData, details: boolean): Ledger | Snapshot {
   if (!details) {
     return {
       today: data.today,
-      accounts: accounts.map(a => ({
-        ...a,
-        schedules: schedules(a, data.today),
-      })),
+      accounts: accounts
+        .filter(a => !a.archived)
+        .map(a => ({
+          ...a,
+          schedules: schedules(a, data.today),
+        })),
     };
   }
   return {
-    accounts: accounts.map(a => ({
-      ...a,
-      archived: false,
-      current_balance: String(a.balance / 100),
-    })),
+    workspace: accounts.every(
+      a => a.baseline !== undefined && a.baselineAt && a.activity,
+    )
+      ? {
+          today: data.today,
+          events: data.events,
+          accounts: accounts.map(a => ({
+            id: a.id,
+            name: a.name,
+            type: a.account_type,
+            archived: !!a.archived,
+            baseline: a.baseline!,
+            baselineAt: a.baselineAt!,
+            balance: a.balance,
+            activity: a.activity!,
+            scheduled: schedules(a, data.today, 90).flatMap(t =>
+              t.dates.map(date => ({date, amount: t.amount})),
+            ),
+          })),
+        }
+      : undefined,
+    accounts: accounts
+      .filter(a => !a.archived)
+      .map(a => ({
+        ...a,
+        archived: false,
+        current_balance: String(a.balance / 100),
+      })),
     entries: accounts.flatMap(a =>
       a.history.map(t => ({
         ...t,

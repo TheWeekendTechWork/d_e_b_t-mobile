@@ -7,7 +7,7 @@ details. Account balances and the 30-day forecast stay current when
 changing periods. Browser-local budget limits and write actions stay on
 desktop. The optional USB bridge offers a smaller month-to-date view.
 
-The encrypted cloud snapshot includes all active accounts' transaction
+The encrypted cloud snapshot includes active and archived accounts' transaction
 dates, descriptions, category information and amounts for local filtering
 and drill-downs. Use Refresh or pull down for fresh data.
 
@@ -39,7 +39,7 @@ Reopen the app and confirm the Updated timestamp before disconnecting.
 Provisioning creates a database-wide read-only token valid for 90 days.
 Repeat setup before expiry. The token passes through the authorized ADB
 shell on stdin. The APK and JavaScript contain no token. The native client
-uses HTTPS and one fixed SELECT, with the phone's local calendar date.
+uses HTTPS and fixed read queries with the phone's local calendar date.
 The credential and last successful snapshot are encrypted using an Android
 Keystore key. Anyone with access to the unlocked app can view the cached
 data even after token expiry. Clear app storage to remove it and return
@@ -50,7 +50,25 @@ active it refreshes every six hours. Leaving the foreground stops the timer.
 Version 1.2 cancels the older background job on launch. A failed refresh
 shows the last saved timestamp. The laptop can remain off after setup.
 
-Accounts opens the read-only account switcher and latest 20 transactions.
+## Accounts
+
+Select Active, Archived or Financial health. Totals always describe active
+accounts. Select a date range to compare closing balances and cash flows
+with the preceding period. Tap a card for monthly closes, the verified
+balance cutoff and the selected period's transactions. Swipe the period
+selector horizontally for additional ranges. Balances before the cutoff
+are estimates. Distribution includes positive period closes only.
+
+Financial health excludes future entries from today's net worth. Forecasts
+include posted future transactions and unbooked recurring entries over
+7, 30 or 90 days. Enter a statement date and amount for an unsaved comparison.
+The encrypted snapshot includes saved statement checks and import summaries
+when available. Suggested transfers require a unique opposite entry in another
+account. Confirm transfers, save checks and manage accounts on desktop.
+
+The compact USB fallback and older cached snapshots retain the switcher
+and latest 20 transactions. Refresh over Turso for the full Accounts page.
+
 VisualAction and Transactions remain placeholders. Android Back returns home.
 
 ## Token renewal

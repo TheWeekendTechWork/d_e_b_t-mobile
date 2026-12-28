@@ -1,3 +1,4 @@
+import type {Workspace} from './accountModel';
 type Account = {
   id: number;
   name: string;
@@ -14,13 +15,21 @@ type Entry = {
   transaction_type: 'CREDIT' | 'DEBIT';
   amount: string;
 };
-export type Ledger = {accounts: Account[]; entries: Entry[]};
+export type Ledger = {
+  workspace?: Workspace;
+  accounts: Account[];
+  entries: Entry[];
+};
 
 async function items<T>(path: string, signal: AbortSignal): Promise<T[]> {
   const response = await fetch('http://127.0.0.1:8000/api/' + path, {signal});
-  if (!response.ok) {throw new Error('Ledger unavailable');}
+  if (!response.ok) {
+    throw new Error('Ledger unavailable');
+  }
   const data = await response.json();
-  if (!Array.isArray(data.items)) {throw new Error('Unexpected ledger response');}
+  if (!Array.isArray(data.items)) {
+    throw new Error('Unexpected ledger response');
+  }
   return data.items;
 }
 
