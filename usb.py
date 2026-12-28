@@ -1,6 +1,7 @@
-"""Forward just the companion's two read operations over a temporary USB tunnel."""
+"""Forward just the companion's read operations over a temporary USB tunnel."""
 
 import json
+from datetime import date
 import subprocess
 from http.client import HTTPConnection, HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -14,26 +15,55 @@ FIELDS = {
 }
 
 
+DASHBOARD = "/api/dashboard/overview"
+
+
+def pick(row, fields):
+    return {key: row[key] for key in fields}
+
+
+def dashboard(data):
+    accounts = []
+    for row in data["accounts"]:
+        account = pick(row, ("id", "name", "balance", "incoming", "outgoing", "entries"))
+        account["recent"] = [
+            pick(item, ("id", "at", "date", "amount", "description"))
+            for item in row["recent"]
+        ]
+        account["schedules"] = [
+            pick(item, ("id", "description", "dates", "amount"))
+            for item in row["schedules"]
+        ]
+        accounts.append(account)
+    return {"today": data["today"], "accounts": accounts}
+
+
 class Companion(BaseHTTPRequestHandler):
     def do_GET(self):
-        if self.path not in FIELDS:
+        if self.path not in FIELDS and self.path != DASHBOARD:
             self.send_error(404)
             return
         server = HTTPConnection("127.0.0.1", 8000, timeout=10)
         try:
-            server.request("GET", self.path)
+            path = self.path
+            if path == DASHBOARD:
+                path += "?date_from=" + date.today().replace(day=1).isoformat()
+            server.request("GET", path)
             response = server.getresponse()
             if response.status != 200:
                 self.send_error(502)
                 return
-            rows = json.load(response)["items"]
-            items = [{key: row[key] for key in FIELDS[self.path]} for row in rows]
+            data = json.load(response)
+            if self.path == DASHBOARD:
+                result = dashboard(data)
+            else:
+                result = {"items": [pick(row, FIELDS[self.path]) for row in data["items"]]}
         except (OSError, HTTPException, ValueError, KeyError, TypeError):
             self.send_error(502)
             return
         finally:
             server.close()
-        body = json.dumps({"items": items}).encode()
+        body = json.dumps(result).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Cache-Control", "no-store")
