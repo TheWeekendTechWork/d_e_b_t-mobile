@@ -77,7 +77,28 @@ account. Confirm transfers, save checks and manage accounts on desktop.
 The compact USB fallback and older cached snapshots retain the switcher
 and latest 20 transactions. Refresh over Turso for the full Accounts page.
 
-VisualAction and Transactions remain placeholders. Android Back returns home.
+## VisualAction
+
+Select an account or use All accounts (including archived accounts) and
+choose a date range. The default covers 30 days. Swipe the section bar to
+reach each view. Android Back returns home. Transactions in the dock remains
+a placeholder. VisualAction uses the full Turso snapshot, including cached
+data when offline. The smaller USB view lacks the required history.
+
+- Cash flow shows credit and debit bars, cumulative net movement, the largest
+  debit day, a local TextRank summary and weekday forecasts over 7, 14 or 30
+  days. Forecasts are estimates of movement, not account balances.
+- Allocation uses an Android Canvas Sankey diagram and category rankings.
+  Select a purpose to filter the rankings. Tap a category to inspect entries.
+- Patterns compares the preceding period and shows merchant totals, category
+  suggestions, recurring payments and unusual debits. These are estimates.
+  Apply category changes on desktop.
+- Calendar shows all debits or classified expenses. Select a day for details.
+- Budgets covers the entire selected month. Overall and category limits are
+  private to the phone and account scope. They are encrypted with Android
+  Keystore and persist across renewal for the same database host. Clearing
+  app storage or provisioning another host clears them. No database writes
+  or external AI requests are made.
 
 ## Token renewal
 
