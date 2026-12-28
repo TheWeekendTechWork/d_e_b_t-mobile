@@ -10,6 +10,7 @@ export type Row = [
   categoryId: number | null,
   category: string | null,
   kind: string,
+  recurring?: number,
 ];
 export const periods = [
   '7D',

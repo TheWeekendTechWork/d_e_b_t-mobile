@@ -12,6 +12,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import {Accounts} from './Accounts';
 import {Dashboard, Snapshot} from './Dashboard';
 import {Ledger, money} from './ledger';
 
@@ -205,12 +206,15 @@ function Screen({
             </Pressable>
           </View>
         )}
-        {ledger && !account && (
+        {ledger?.workspace && (
+          <Accounts data={ledger.workspace} initial={initial ?? 0} />
+        )}
+        {ledger && !ledger.workspace && !account && (
           <Text style={s.meta}>
             No active accounts. Add one on desktop, then pull down to refresh.
           </Text>
         )}
-        {account && (
+        {account && !ledger?.workspace && (
           <>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
               {ledger?.accounts.map(a => (
@@ -269,7 +273,7 @@ function Screen({
             }
           } else if (name === 'Accounts') {
             if (initial === undefined) {
-              navigate(snapshot?.accounts[0]?.id ?? 0);
+              navigate(0);
             }
           } else {
             setPanel(name);

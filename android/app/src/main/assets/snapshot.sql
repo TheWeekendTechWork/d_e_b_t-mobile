@@ -17,17 +17,19 @@ WITH RECURSIVE rules AS (
 )
 SELECT json_object(
  'id',a.id,'name',a.name,'account_type',a.account_type,
+ 'archived',a.archived,'baselineAt',a.baseline_at,
+ 'baseline',CAST(ROUND(a.baseline_balance*100) AS INTEGER),
  'balance',CAST(ROUND(a.baseline_balance*100) AS INTEGER) +
            COALESCE(sum(m.delta) FILTER (WHERE m.occurred_at>a.baseline_at),0),
  'incoming',COALESCE(sum(m.delta) FILTER (WHERE m.delta>0 AND m.transaction_date BETWEEN date(?1,'start of month') AND ?1),0),
  'outgoing',-COALESCE(sum(m.delta) FILTER (WHERE m.delta<0 AND m.transaction_date BETWEEN date(?1,'start of month') AND ?1),0),
  'entries',count(m.id) FILTER (WHERE m.transaction_date BETWEEN date(?1,'start of month') AND ?1),
- 'activity',json_group_array(json_array(m.id,m.transaction_date,m.occurred_at,m.description,m.delta,m.category_id,m.category,m.kind))
+ 'activity',json_group_array(json_array(m.id,m.transaction_date,m.occurred_at,m.description,m.delta,m.category_id,m.category,m.kind,m.is_recurring OR m.recurring_template_id IS NOT NULL))
              FILTER (WHERE m.id IS NOT NULL),
  'templates',json_group_array(json_array(m.id,m.description,m.delta,m.recurring_start_date,m.recurring_frequency,m.transaction_date,m.category))
              FILTER (WHERE m.is_recurring AND m.recurring_start_date IS NOT NULL AND m.recurring_frequency IS NOT NULL),
  'booked',json_group_array(json_array(m.recurring_template_id,m.transaction_date))
-          FILTER (WHERE m.recurring_template_id IS NOT NULL AND m.transaction_date BETWEEN ?1 AND date(?1,'+30 days')),
+          FILTER (WHERE m.recurring_template_id IS NOT NULL AND m.transaction_date BETWEEN ?1 AND date(?1,'+90 days')),
  'recent',(SELECT json_group_array(json_object('id',id,'date',transaction_date,'at',occurred_at,'description',description,'amount',delta))
            FROM (SELECT * FROM movement WHERE account_id=a.id AND transaction_date BETWEEN date(?1,'start of month') AND ?1
                  ORDER BY occurred_at DESC,id DESC LIMIT 5)),
@@ -35,4 +37,4 @@ SELECT json_object(
             FROM (SELECT * FROM movement WHERE account_id=a.id ORDER BY occurred_at DESC,id DESC LIMIT 20))
 )
 FROM compatible a LEFT JOIN movement m ON m.account_id=a.id
-WHERE a.archived=0 GROUP BY a.id
+GROUP BY a.id

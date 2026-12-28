@@ -65,7 +65,13 @@ object Cloud {
         val sql = c.assets.open("snapshot.sql").bufferedReader().use { it.readText() }
         val arg = JSONObject().put("type","text").put("value",day)
         val stmt = JSONObject().put("sql",sql).put("args",JSONArray().put(arg))
+        // Older ledgers have no event table until their first import or check.
+        val audit = JSONObject().put("sql", """
+            SELECT json_object('account',account_id,'id',id,'kind',kind,
+              'created',created_at,'details',json(details)) FROM account_events ORDER BY id DESC
+        """.trimIndent())
         val requests = JSONArray().put(JSONObject().put("type","execute").put("stmt",stmt))
+            .put(JSONObject().put("type","execute").put("stmt",audit))
             .put(JSONObject().put("type","close"))
         val url = URL("https://" + access.getString("host") + "/v2/pipeline")
         val conn = url.openConnection() as HttpsURLConnection
@@ -80,13 +86,23 @@ object Cloud {
             conn.setRequestProperty("Content-Type","application/json")
             conn.outputStream.use { it.write(JSONObject().put("requests",requests).toString().toByteArray()) }
             check(conn.responseCode == 200)
-            val rows = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
-                .getJSONArray("results").getJSONObject(0).getJSONObject("response").getJSONObject("result").getJSONArray("rows")
-            val accounts = JSONArray()
-            for (i in 0 until rows.length()) {
-                accounts.put(JSONObject(rows.getJSONArray(i).getJSONObject(0).getString("value")))
+            val results = JSONObject(conn.inputStream.bufferedReader().use { it.readText() }).getJSONArray("results")
+            fun unpack(index: Int): JSONArray {
+                val rows = results.getJSONObject(index).getJSONObject("response")
+                    .getJSONObject("result").getJSONArray("rows")
+                return JSONArray().apply {
+                    for (i in 0 until rows.length()) {
+                        put(JSONObject(rows.getJSONArray(i).getJSONObject(0).getString("value")))
+                    }
+                }
             }
-            return JSONObject().put("today",day).put("accounts",accounts).put("updated",System.currentTimeMillis())
+            val snapshot = JSONObject().put("today",day).put("accounts",unpack(0))
+                .put("updated",System.currentTimeMillis())
+            val auditResult = results.optJSONObject(1)
+            if (auditResult?.optString("type") == "ok") snapshot.put("events",unpack(1))
+            else if (auditResult?.optJSONObject("error")?.optString("message")
+                    ?.contains("no such table: account_events") == true) snapshot.put("events",JSONArray())
+            return snapshot
         } finally { conn.disconnect() }
     }
     @Synchronized fun load(c: Context, force: Boolean): JSONObject {
