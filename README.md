@@ -1,10 +1,15 @@
 # D.E.B.T. for Android
 
-The read-only dashboard shows the combined INR balance of active accounts,
-month-to-date credits, debits and net cash flow, the five latest transactions
-this month and upcoming recurring transactions over 30 days. Tap an account for
-its latest 20 transactions. Android Back returns to the dashboard. Use the
-top-right Refresh button or pull down to request fresh data.
+The cloud dashboard defaults to six months and supports account filters,
+preset periods and custom dates. Explore balance history, cash flow,
+income, spending, investments, category comparisons and transaction
+details. Account balances and the 30-day forecast stay current when
+changing periods. Browser-local budget limits and write actions stay on
+desktop. The optional USB bridge offers a smaller month-to-date view.
+
+The encrypted cloud snapshot includes all active accounts' transaction
+dates, descriptions, category information and amounts for local filtering
+and drill-downs. Use Refresh or pull down for fresh data.
 
 ## Build and install once
 
@@ -40,10 +45,23 @@ Keystore key. Anyone with access to the unlocked app can view the cached
 data even after token expiry. Clear app storage to remove it and return
 to USB mode. Clearing storage does not revoke a token at Turso.
 
-Android WorkManager requests a refresh every six hours with network access.
-Android may defer work when offline or asleep. Opening the app checks cache
-age and calendar day. A failed refresh shows the last saved timestamp.
-The laptop can remain off after setup.
+Opening or resuming the app refreshes the ledger. While the app stays
+active it refreshes every six hours. Leaving the foreground stops the timer.
+Version 1.2 cancels the older background job on launch. A failed refresh
+shows the last saved timestamp. The laptop can remain off after setup.
+
+Accounts opens the read-only account switcher and latest 20 transactions.
+VisualAction and Transactions remain placeholders. Android Back returns home.
+
+## Token renewal
+
+Me? shows the expiry and instructions to rerun `python3 provision.py`.
+Opening or resuming checks the expiry and shows a reminder during the last
+seven days and after expiry. Native code reads the expiry claim only for
+display and reminders. If absent, it uses 90 days from provisioning or
+29 December 2026 for the original installation. The replacement is checked
+against Turso before the app swaps its encrypted credential. Management
+credentials stay on the Mac.
 
 ## Optional USB mode for unprovisioned devices
 

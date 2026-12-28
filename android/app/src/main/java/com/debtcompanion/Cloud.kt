@@ -3,7 +3,6 @@ package com.debtcompanion
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
-import androidx.work.*
 import com.facebook.react.*
 import com.facebook.react.bridge.*
 import com.facebook.react.uimanager.ViewManager
@@ -12,7 +11,6 @@ import java.security.KeyStore
 import java.text.SimpleDateFormat
 import java.util.*
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 import javax.crypto.*
 import javax.crypto.spec.GCMParameterSpec
 import javax.net.ssl.HttpsURLConnection
@@ -45,16 +43,21 @@ object Cloud {
     @Synchronized fun setup(c: Context, json: JSONObject) {
         require(json.getString("host").matches(Regex("[a-z0-9-]+([.][a-z0-9-]+)?[.]turso[.]io")))
         require(json.getString("token").isNotBlank())
+        json.put("issued",System.currentTimeMillis())
         val result = fetch(c, json)
         check(prefs(c).edit().clear().putString("access",seal(json.toString()))
             .putString("snapshot",seal(result.toString())).commit())
-        schedule(c)
     }
-    fun schedule(c: Context) {
-        val request = PeriodicWorkRequest.Builder(CloudWorker::class.java,6,TimeUnit.HOURS)
-            .setInitialDelay(6,TimeUnit.HOURS)
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
-        WorkManager.getInstance(c).enqueueUniquePeriodicWork("ledger", ExistingPeriodicWorkPolicy.KEEP, request)
+    // Read only the expiry for reminders. Turso still validates the bearer token.
+    fun expiry(c: Context): Double? {
+        val access = read(c,"access") ?: return null
+        val expiry = runCatching {
+            val payload = access.getString("token").split('.')[1]
+            JSONObject(String(android.util.Base64.decode(payload, android.util.Base64.URL_SAFE)))
+                .getLong("exp") * 1000L
+        }.getOrNull()
+        val issued = access.optLong("issued", 0)
+        return (expiry ?: if (issued > 0) issued + 90L * 86400000 else 0L).toDouble()
     }
     private fun today() = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
     private fun fetch(c: Context, access: JSONObject): JSONObject {
@@ -86,7 +89,7 @@ object Cloud {
             return JSONObject().put("today",day).put("accounts",accounts).put("updated",System.currentTimeMillis())
         } finally { conn.disconnect() }
     }
-    @Synchronized fun load(c: Context, force: Boolean, offline: Boolean): JSONObject {
+    @Synchronized fun load(c: Context, force: Boolean): JSONObject {
         val cache = read(c,"snapshot")
         val age = System.currentTimeMillis() - (cache?.getLong("updated") ?: 0L)
         if (!force && cache != null && age in 0L until 21600000L && cache.getString("today")==today()) return cache
@@ -95,26 +98,26 @@ object Cloud {
             check(prefs(c).edit().putString("snapshot",seal(result.toString())).commit())
             return result
         } catch (e: Exception) {
-            if (offline && cache != null) return cache.put("stale",true)
+            if (cache != null) return cache.put("stale",true)
             throw e
         }
     }
 }
 
-class CloudWorker(c: Context, params: WorkerParameters): Worker(c,params) {
-    override fun doWork(): Result = try {
-        Cloud.load(applicationContext,true,false)
-        Result.success()
-    } catch (_: Exception) { Result.retry() }
-}
-
 class CloudModule(private val c: ReactApplicationContext): ReactContextBaseJavaModule(c) {
     private val executor = Executors.newSingleThreadExecutor()
     override fun getName() = "DebtCloud"
+    @ReactMethod fun expiry(promise: Promise) {
+        executor.execute {
+            try { promise.resolve(Cloud.expiry(c)) }
+            catch (_: Exception) { promise.reject("ACCESS","Cannot read expiry") }
+        }
+    }
     @ReactMethod fun snapshot(force: Boolean, promise: Promise) {
         executor.execute {
             try {
-                promise.resolve(if (Cloud.configured(c)) Cloud.load(c,force,true).toString() else null)
+                check(c.lifecycleState == com.facebook.react.common.LifecycleState.RESUMED)
+                promise.resolve(if (Cloud.configured(c)) Cloud.load(c,force).toString() else null)
             } catch (_: Exception) { promise.reject("SYNC","Cannot refresh ledger") }
         }
     }

@@ -4,7 +4,7 @@ import {loadLedger, Ledger} from './ledger';
 
 type CloudAccount = Omit<Snapshot['accounts'][number], 'schedules'> & {
   account_type: string;
-  templates: [number, string, number, string, string, string][];
+  templates: [number, string, number, string, string, string, string?][];
   booked: [number, string][];
   history: (Omit<
     Ledger['entries'][number],
@@ -34,7 +34,7 @@ function schedules(a: CloudAccount, today: string) {
   end.setUTCDate(end.getUTCDate() + 30);
   const booked = new Set(a.booked.map(([id, date]) => id + ':' + date));
   return a.templates.map(
-    ([id, description, amount, start, frequency, posted]) => {
+    ([id, description, amount, start, frequency, posted, category]) => {
       const dates: string[] = [];
       const d = new Date(start);
       if (frequency === 'daily' || frequency === 'weekly') {
@@ -50,7 +50,7 @@ function schedules(a: CloudAccount, today: string) {
           dates.push(date);
         }
       }
-      return {id, description, amount, dates};
+      return {id, description, amount, dates, category};
     },
   );
 }

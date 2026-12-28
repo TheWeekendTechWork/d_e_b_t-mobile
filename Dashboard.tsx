@@ -1,9 +1,19 @@
 import React from 'react';
-import {Pressable, StyleSheet, Text, View} from 'react-native';
+import {TextInput, Pressable, StyleSheet, Text, View} from 'react-native';
+import {accountCardColor} from './accountCardColor';
+import {Choices, Insights} from './Insights';
+import {Row, report, range, periods} from './report';
+import {shift} from './analytics';
 import {money} from './ledger';
 
-type Item = {id: number; amount: number; description: string};
-type Account = {
+type Item = {
+  category?: string | null;
+  id: number;
+  amount: number;
+  description: string;
+};
+export type Account = {
+  activity?: Row[];
   id: number;
   name: string;
   balance: number;
@@ -39,10 +49,27 @@ export function summarize(accounts: Account[]) {
   const upcoming = accounts
     .flatMap(a =>
       a.schedules.flatMap(t =>
-        t.dates.map(date => ({...t, date, account: a.name})),
+        t.dates.map(date => ({...t, date, account: a.name, accountId: a.id})),
       ),
     )
     .sort((a, b) => a.date.localeCompare(b.date));
+  const groups = new Map<string, typeof upcoming>();
+  for (const item of upcoming) {
+    const key = JSON.stringify([
+      item.date,
+      item.accountId,
+      Math.sign(item.amount),
+      item.description.trim().toLowerCase().replace(/\s+/g, ' '),
+    ]);
+    const group = groups.get(key) ?? [];
+    group.push(item);
+    groups.set(key, group);
+  }
+  const commitments = [...groups.values()].map(parts => ({
+    ...parts[0],
+    parts,
+    amount: parts.reduce((total, t) => total + t.amount, 0),
+  }));
   return {
     balance: sum('balance'),
     incoming: sum('incoming'),
@@ -50,6 +77,7 @@ export function summarize(accounts: Account[]) {
     entries: sum('entries'),
     recent,
     upcoming,
+    commitments,
   };
 }
 const amount = (paise: number) => money(String(paise / 100));
@@ -76,12 +104,15 @@ function Activity({
   period,
   items,
   empty,
+  today,
 }: {
   title: string;
   period: string;
-  items: (Item & {account: string; date: string})[];
+  items: (Item & {account: string; date: string; parts?: Item[]})[];
+  today?: string;
   empty: string;
 }) {
+  const [detail, show] = React.useState<string>();
   const [expanded, expand] = React.useState(false);
   return (
     <View style={s.block}>
@@ -90,20 +121,55 @@ function Activity({
         <Text style={s.meta}>{period}</Text>
       </View>
       {!items.length && <Text style={s.meta}>{empty}</Text>}
-      {(expanded ? items : items.slice(0, 5)).map(t => (
-        <View key={t.id + '-' + t.date} style={s.line}>
-          <View style={s.details}>
-            <Text style={s.label}>{t.description}</Text>
-            <Text style={s.meta}>
-              {day(t.date)} · {t.account}
-            </Text>
+      {(expanded ? items : items.slice(0, 5)).map(t => {
+        const key = t.id + '-' + t.date;
+        const grouped = t.parts && t.parts.length > 1;
+        const when = today
+          ? t.date === shift(today, 1)
+            ? 'Tomorrow'
+            : t.date <= shift(today, 7)
+            ? 'Next 7 days'
+            : 'Later'
+          : '';
+        return (
+          <View key={key}>
+            <Pressable
+              disabled={!grouped}
+              accessibilityLabel={t.description}
+              accessibilityRole={grouped ? 'button' : undefined}
+              onPress={() => show(key === detail ? undefined : key)}
+              style={s.line}>
+              <View style={s.details}>
+                <Text style={s.label}>{t.description}</Text>
+                <Text style={s.meta}>
+                  {when ? when + ' · ' : ''}
+                  {t.date} · {t.account}
+                  {grouped
+                    ? ' · ' +
+                      t.parts?.length +
+                      ' entries ' +
+                      (detail === key ? '▴' : '▾')
+                    : t.category
+                    ? ' · ' + t.category
+                    : ''}
+                </Text>
+              </View>
+              <Text style={[s.label, t.amount > 0 && s.green]}>
+                {t.amount > 0 ? '+' : ''}
+                {amount(t.amount)}
+              </Text>
+            </Pressable>
+            {grouped &&
+              detail === key &&
+              t.parts?.map(part => (
+                <Text key={part.id} style={s.meta}>
+                  {part.category || 'Uncategorized'} · #{part.id} ·{' '}
+                  {amount(part.amount)}
+                </Text>
+              ))}
           </View>
-          <Text style={[s.label, t.amount > 0 && s.green]}>
-            {t.amount > 0 ? '+' : ''}
-            {amount(t.amount)}
-          </Text>
-        </View>
-      ))}
+        );
+      })}
       {items.length > 5 && (
         <Pressable
           accessibilityRole="button"
@@ -125,6 +191,21 @@ export function Dashboard({
   data: Snapshot;
   open: (id: number) => void;
 }) {
+  const [account, setAccount] = React.useState<number>();
+  const [period, setPeriod] = React.useState('6M');
+  const [from, setFrom] = React.useState(shift(data.today, -29));
+  const [to, setTo] = React.useState(data.today);
+  const full = data.accounts.every(a => Array.isArray(a.activity));
+  const selected = data.accounts.find(a => a.id === account);
+  const scoped = React.useMemo(
+    () => (selected ? [selected] : data.accounts),
+    [selected, data.accounts],
+  );
+  const {start, end, invalid} = range(period, data.today, from, to);
+  const stats = React.useMemo(
+    () => (full && !invalid ? report(scoped, start, end, data.today) : null),
+    [full, invalid, scoped, start, end, data.today],
+  );
   if (!data.accounts.length) {
     return (
       <Text style={s.meta}>
@@ -132,13 +213,61 @@ export function Dashboard({
       </Text>
     );
   }
-  const {balance, incoming, outgoing, entries, recent, upcoming} = summarize(
-    data.accounts,
+  const {balance, incoming, outgoing, entries, recent, upcoming, commitments} =
+    summarize(stats?.scoped ?? scoped);
+  const futureIn = upcoming.reduce((n, t) => n + Math.max(t.amount, 0), 0);
+  const futureOut = upcoming.reduce((n, t) => n + Math.max(-t.amount, 0), 0);
+  const options = ['All active accounts', ...data.accounts.map(a => a.name)];
+  const filters = (
+    <>
+      <Choices
+        values={options}
+        selected={selected?.name ?? options[0]}
+        choose={v => setAccount(data.accounts[options.indexOf(v) - 1]?.id)}
+      />
+      {full && (
+        <>
+          <Choices values={periods} selected={period} choose={setPeriod} />
+          {period === 'Custom' && (
+            <View style={s.row}>
+              {[from, to].map((v, i) => (
+                <TextInput
+                  key={i}
+                  accessibilityLabel={i ? 'To' : 'From'}
+                  value={v}
+                  placeholder="YYYY-MM-DD"
+                  maxLength={10}
+                  style={s.input}
+                  onChangeText={i ? setTo : setFrom}
+                />
+              ))}
+            </View>
+          )}
+        </>
+      )}
+    </>
   );
+  if (full && invalid) {
+    return (
+      <>
+        {filters}
+        <Text style={s.meta}>
+          Choose valid YYYY-MM-DD dates ending on or before today.
+        </Text>
+      </>
+    );
+  }
   const net = incoming - outgoing;
   const total = incoming + outgoing;
   return (
     <>
+      {filters}
+      {stats && (
+        <Text style={s.meta}>
+          {start || 'All activity'} – {end} · Balance and upcoming dates stay
+          current
+        </Text>
+      )}
       <View style={s.hero}>
         <View style={s.row}>
           <Text style={s.muted}>Total balance</Text>
@@ -150,7 +279,7 @@ export function Dashboard({
           {amount(balance)}
         </Text>
         <View style={s.row}>
-          <Text style={s.muted}>This month</Text>
+          <Text style={s.muted}>{stats ? period : 'This month'}</Text>
           <Text style={s.muted}>
             {entries} {entries === 1 ? 'transaction' : 'transactions'}
           </Text>
@@ -175,6 +304,18 @@ export function Dashboard({
             </View>
           ))}
         </View>
+        {stats && (
+          <View style={s.net}>
+            {stats.metrics.slice(1).map(m => (
+              <View key={m.kind} style={s.half}>
+                <Text style={s.muted}>{m.kind}</Text>
+                <Text style={s.value} adjustsFontSizeToFit numberOfLines={1}>
+                  {amount(m.total)}
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
         <View style={s.net}>
           <Text style={s.muted}>Net cash flow</Text>
           <Text style={s.white}>
@@ -185,30 +326,51 @@ export function Dashboard({
       </View>
       <View style={s.block}>
         <Text style={s.heading}>Accounts</Text>
-        {data.accounts.map(a => (
+        {(stats?.scoped ?? scoped).map(a => (
           <Pressable
             key={a.id}
             accessibilityRole="button"
             onPress={() => open(a.id)}
-            style={s.line}>
+            style={[
+              s.line,
+              s.account,
+              {backgroundColor: accountCardColor(String(a.id))},
+            ]}>
             <View style={s.badge}>
               <Text style={s.green}>{a.name.charAt(0).toUpperCase()}</Text>
             </View>
-            <Text style={[s.label, s.details]}>{a.name}</Text>
+            <View style={s.details}>
+              <Text style={s.label}>{a.name}</Text>
+              <Text style={s.meta}>
+                In {amount(a.incoming)}
+                {'\n'}Out {amount(a.outgoing)}
+              </Text>
+            </View>
             <Text style={s.label}>{amount(a.balance)} ›</Text>
           </Pressable>
         ))}
       </View>
+      {stats && <Insights stats={stats} end={end} net={futureIn - futureOut} />}
       <Activity
         title="Recent activity"
-        period="This month"
+        period={stats ? period : 'This month'}
         items={recent}
-        empty="No transactions this month."
+        empty="No transactions in this period."
       />
+      <View style={s.block}>
+        <Text style={s.heading}>
+          {upcoming.length} scheduled · Next 30 days
+        </Text>
+        <Text style={s.meta}>
+          In {amount(futureIn)} · Out {amount(futureOut)} · Net{' '}
+          {amount(futureIn - futureOut)}
+        </Text>
+      </View>
       <Activity
         title="Upcoming"
         period="Next 30 days"
-        items={upcoming}
+        items={commitments}
+        today={data.today}
         empty="No scheduled transactions."
       />
     </>
@@ -222,6 +384,15 @@ const row = {
 } as const;
 const s = StyleSheet.create({
   row,
+  input: {
+    width: '48%',
+    backgroundColor: 'white',
+    padding: 10,
+    borderRadius: 12,
+    marginBottom: 10,
+    color: '#17231B',
+  },
+  account: {borderRadius: 12, padding: 10, marginBottom: 10},
   hero: {padding: 20, borderRadius: 16, backgroundColor: '#0F5526'},
   muted: {color: '#c3ded7', fontSize: 13},
   total: {
