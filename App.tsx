@@ -2,6 +2,7 @@ import React, {useEffect, useState} from 'react';
 import {
   ActivityIndicator,
   AppState,
+  BackHandler,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -10,18 +11,44 @@ import {
   Text,
   View,
 } from 'react-native';
+import {Dashboard, Snapshot, loadSnapshot} from './Dashboard';
 import {Ledger, loadLedger, money} from './ledger';
 
 export default function App() {
-  const [ledger, setLedger] = useState<Ledger>();
   const [selected, select] = useState<number>();
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (selected === undefined) {
+        return false;
+      }
+      select(undefined);
+      return true;
+    });
+    return () => sub.remove();
+  }, [selected]);
+  return (
+    <Screen key={selected ?? 'home'} initial={selected} navigate={select} />
+  );
+}
+function Screen({
+  initial,
+  navigate,
+}: {
+  initial?: number;
+  navigate: (id?: number) => void;
+}) {
+  const [ledger, setLedger] = useState<Ledger>();
+  const [selected, select] = useState(initial);
+  const [snapshot, setSnapshot] = useState<Snapshot>();
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [revision, setRevision] = useState(0);
   const refresh = () => setRevision(n => n + 1);
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
-      if (state === 'active') {refresh();}
+      if (state === 'active') {
+        refresh();
+      }
     });
     return () => subscription.remove();
   }, []);
@@ -31,26 +58,39 @@ export default function App() {
     const timer = setTimeout(() => controller.abort(), 12000);
     setLoading(true);
     setFailed(false);
-    loadLedger(controller.signal)
+    const task =
+      initial === undefined
+        ? loadSnapshot(controller.signal)
+        : loadLedger(controller.signal);
+    task
       .then(data => {
-        if (current) {setLedger(data);}
+        if (current) {
+          if ('today' in data) {
+            setSnapshot(data);
+          } else {
+            setLedger(data);
+          }
+        }
       })
       .catch(() => {
         if (current) {
           setFailed(true);
           setLedger(undefined);
+          setSnapshot(undefined);
         }
       })
       .finally(() => {
         clearTimeout(timer);
-        if (current) {setLoading(false);}
+        if (current) {
+          setLoading(false);
+        }
       });
     return () => {
       current = false;
       clearTimeout(timer);
       controller.abort();
     };
-  }, [revision]);
+  }, [revision, initial]);
   const account =
     ledger?.accounts.find(a => a.id === selected) ?? ledger?.accounts[0];
   const entries =
@@ -62,7 +102,7 @@ export default function App() {
         contentContainerStyle={s.body}
         refreshControl={
           <RefreshControl
-            refreshing={loading && !!ledger}
+            refreshing={loading && !!(ledger || snapshot)}
             onRefresh={refresh}
           />
         }>
@@ -70,8 +110,19 @@ export default function App() {
           <Text style={s.brand}>D.E.B.T.</Text>
           <Text style={s.meta}>USB / READ ONLY</Text>
         </View>
-        <Text style={s.title}>Accounts</Text>
-        {loading && !ledger && (
+        {initial !== undefined && (
+          <Pressable
+            accessibilityRole="button"
+            style={s.back}
+            onPress={() => navigate()}>
+            <Text style={s.credit}>‹ Dashboard</Text>
+          </Pressable>
+        )}
+        <Text style={s.title}>
+          {initial === undefined ? 'Dashboard' : 'Accounts'}
+        </Text>
+        {snapshot && <Dashboard data={snapshot} open={navigate} />}
+        {loading && !snapshot && !ledger && (
           <ActivityIndicator
             accessibilityLabel="Loading accounts"
             color="#126556"
@@ -151,6 +202,7 @@ export default function App() {
   );
 }
 const s = StyleSheet.create({
+  back: {paddingTop: 18, paddingBottom: 6},
   page: {flex: 1, backgroundColor: '#f5f6f1'},
   body: {padding: 20, paddingTop: 32, paddingBottom: 60},
   row: {

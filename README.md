@@ -1,7 +1,10 @@
 # D.E.B.T. for Android
 
-This read-only React Native companion displays server-calculated INR balances
-and up to 20 recent transactions per active account. Pull down to refresh.
+The read-only dashboard shows the combined INR balance of active accounts,
+month-to-date credits, debits and net cash flow, the five latest transactions
+this month and upcoming recurring transactions over 30 days. The desktop
+server supplies the date and account balances. Tap an account for its latest
+20 transactions across all dates. Android Back returns to the dashboard. Pull down to refresh.
 It also refreshes on foreground. It stores no ledger or database credentials
 on the phone. The desktop backend selects SQLite or Turso as usual.
 
@@ -34,7 +37,8 @@ python3 usb.py
 
 Open D.E.B.T. on the phone. If already open, tap Try again or pull down.
 The bridge maps phone port 8000 to computer loopback port 18080 and only
-serves the account and transaction preview fields. Other apps on the phone
+serves selected dashboard, account and transaction preview fields. Restart
+the bridge after updating from the accounts-only version. Other apps on the phone
 can also read these views while connected. Use only a trusted device.
 Press Ctrl+C in the bridge terminal before unplugging. If interrupted,
 remove a stale mapping with `adb reverse --remove tcp:8000`. Keep the
