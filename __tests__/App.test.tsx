@@ -1,5 +1,5 @@
 import React from 'react';
-import {Pressable, RefreshControl, Text} from 'react-native';
+import {NativeModules, Pressable, RefreshControl, Text} from 'react-native';
 import {act, create, ReactTestRenderer} from 'react-test-renderer';
 import App from '../App';
 
@@ -16,7 +16,10 @@ const labels = () =>
     .map(t => t.props.children)
     .flat()
     .join('');
-const buttons = () => app.root.findAllByType(Pressable);
+const buttons = () =>
+  app.root
+    .findAllByType(Pressable)
+    .filter(b => b.props.accessibilityLabel !== 'Refresh');
 beforeEach(() => {
   global.fetch = request;
 });
@@ -147,4 +150,48 @@ test('offers retry after connection failure', async () => {
   request.mockResolvedValue(snapshot([]));
   await act(async () => buttons()[0].props.onPress());
   expect(labels()).toContain('No active accounts');
+});
+
+test('cloud mode handles scheduled checks, manual refresh and cached results without USB', async () => {
+  jest.useFakeTimers();
+  const data = {
+    accounts: [
+      {
+        ...account,
+        templates: [
+          [7, 'Rent', -100, '2026-01-31', 'monthly', '2026-01-31'],
+          [9, 'Booked', -400, '2026-02-02', 'monthly', '2026-02-02'],
+        ],
+        booked: [[9, '2026-03-02']],
+        history: [],
+      },
+    ],
+    today: '2026-02-01',
+    updated: 1770000000000,
+  };
+  const read = jest.fn().mockResolvedValue(JSON.stringify(data));
+  NativeModules.DebtCloud = {snapshot: read};
+  try {
+    await act(async () => {
+      app = create(<App />);
+    });
+    expect(labels()).toContain('28 Feb');
+    expect(labels()).not.toContain('Booked');
+    expect(read).toHaveBeenCalledWith(false);
+    await act(async () => {
+      jest.advanceTimersByTime(21600000);
+    });
+    expect(read).toHaveBeenCalledTimes(2);
+    read.mockResolvedValue(JSON.stringify({...data, stale: true}));
+    await act(async () =>
+      app.root.findByProps({accessibilityLabel: 'Refresh'}).props.onPress(),
+    );
+    expect(read).toHaveBeenLastCalledWith(true);
+    expect(labels()).toContain('Refresh failed');
+    expect(labels()).toContain('123.45');
+    expect(request).not.toHaveBeenCalled();
+  } finally {
+    delete NativeModules.DebtCloud;
+    jest.useRealTimers();
+  }
 });

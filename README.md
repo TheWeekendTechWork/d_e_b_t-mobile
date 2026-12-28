@@ -2,11 +2,9 @@
 
 The read-only dashboard shows the combined INR balance of active accounts,
 month-to-date credits, debits and net cash flow, the five latest transactions
-this month and upcoming recurring transactions over 30 days. The desktop
-server supplies the date and account balances. Tap an account for its latest
-20 transactions across all dates. Android Back returns to the dashboard. Pull down to refresh.
-It also refreshes on foreground. It stores no ledger or database credentials
-on the phone. The desktop backend selects SQLite or Turso as usual.
+this month and upcoming recurring transactions over 30 days. Tap an account for
+its latest 20 transactions. Android Back returns to the dashboard. Use the
+top-right Refresh button or pull down to request fresh data.
 
 ## Build and install once
 
@@ -25,7 +23,29 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 This local APK bundles JS and uses the Android SDK's local debug signing key.
 It needs no Metro server. Use a dedicated signing key before distribution.
 
-## Connect each session
+## Turso over the internet
+
+After installing your own build, keep one trusted phone attached for setup.
+Sign into the Turso CLI in the organization that owns the desktop database.
+With the desktop repository alongside this one and its backend/.env.turso
+configured, run `python3 provision.py` from the mobile repository root.
+Reopen the app and confirm the Updated timestamp before disconnecting.
+
+Provisioning creates a database-wide read-only token valid for 90 days.
+Repeat setup before expiry. The token passes through the authorized ADB
+shell on stdin. The APK and JavaScript contain no token. The native client
+uses HTTPS and one fixed SELECT, with the phone's local calendar date.
+The credential and last successful snapshot are encrypted using an Android
+Keystore key. Anyone with access to the unlocked app can view the cached
+data even after token expiry. Clear app storage to remove it and return
+to USB mode. Clearing storage does not revoke a token at Turso.
+
+Android WorkManager requests a refresh every six hours with network access.
+Android may defer work when offline or asleep. Opening the app checks cache
+age and calendar day. A failed refresh shows the last saved timestamp.
+The laptop can remain off after setup.
+
+## Optional USB mode for unprovisioned devices
 
 Start the [desktop app](https://github.com/TheWeekendTechWork/d_e_b_t-app) from its own repository root with
 `./start-app.sh --local` if it isn't already running on 127.0.0.1 port 8000.

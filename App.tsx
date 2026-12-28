@@ -11,8 +11,10 @@ import {
   Text,
   View,
 } from 'react-native';
-import {Dashboard, Snapshot, loadSnapshot} from './Dashboard';
-import {Ledger, loadLedger, money} from './ledger';
+import {Dashboard, Snapshot} from './Dashboard';
+import {Ledger, money} from './ledger';
+
+import {readView} from './cloud';
 
 export default function App() {
   const [selected, select] = useState<number>();
@@ -42,15 +44,20 @@ function Screen({
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
-  const [revision, setRevision] = useState(0);
-  const refresh = () => setRevision(n => n + 1);
+  const [revision, setRevision] = useState({force: false});
+  const [sync, setSync] = useState<{updated: number; stale: boolean}>();
+  const refresh = () => setRevision({force: true});
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
       if (state === 'active') {
-        refresh();
+        setRevision({force: false});
       }
     });
-    return () => subscription.remove();
+    const timer = setInterval(() => setRevision({force: false}), 6 * 3600000);
+    return () => {
+      clearInterval(timer);
+      subscription.remove();
+    };
   }, []);
   useEffect(() => {
     const controller = new AbortController();
@@ -58,13 +65,10 @@ function Screen({
     const timer = setTimeout(() => controller.abort(), 12000);
     setLoading(true);
     setFailed(false);
-    const task =
-      initial === undefined
-        ? loadSnapshot(controller.signal)
-        : loadLedger(controller.signal);
-    task
-      .then(data => {
+    readView(initial !== undefined, revision.force, controller.signal)
+      .then(({view: data, updated, stale}) => {
         if (current) {
+          setSync({updated, stale});
           if ('today' in data) {
             setSnapshot(data);
           } else {
@@ -97,7 +101,7 @@ function Screen({
     ledger?.entries.filter(e => e.account_id === account?.id) ?? [];
   return (
     <View style={s.page}>
-      <StatusBar backgroundColor="#f5f6f1" barStyle="dark-content" />
+      <StatusBar backgroundColor="#F5F7F2" barStyle="dark-content" />
       <ScrollView
         contentContainerStyle={s.body}
         refreshControl={
@@ -108,8 +112,27 @@ function Screen({
         }>
         <View style={s.row}>
           <Text style={s.brand}>D.E.B.T.</Text>
-          <Text style={s.meta}>USB / READ ONLY</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Refresh"
+            disabled={loading}
+            onPress={refresh}
+            style={({pressed}) => [s.action, pressed && s.pressed]}>
+            <Text style={s.actionText}>
+              {loading ? 'Refreshing…' : '↻  Refresh'}
+            </Text>
+          </Pressable>
         </View>
+        {sync && (
+          <Text style={sync.stale ? s.warning : s.meta}>
+            {sync.updated
+              ? (sync.stale
+                  ? 'Refresh failed · Saved '
+                  : 'Read only · Updated ') +
+                new Date(sync.updated).toLocaleString()
+              : 'USB · Read only'}
+          </Text>
+        )}
         {initial !== undefined && (
           <Pressable
             accessibilityRole="button"
@@ -132,8 +155,8 @@ function Screen({
           <View style={s.card}>
             <Text style={s.white}>Can’t reach your ledger</Text>
             <Text style={s.light}>
-              Start D.E.B.T. on your computer and check the USB connection and
-              port forwarding.
+              Check your internet connection and cloud setup, or start the USB
+              bridge if using desktop mode.
             </Text>
             <Pressable
               accessibilityRole="button"
@@ -203,31 +226,40 @@ function Screen({
 }
 const s = StyleSheet.create({
   back: {paddingTop: 18, paddingBottom: 6},
-  page: {flex: 1, backgroundColor: '#f5f6f1'},
+  action: {
+    backgroundColor: '#000000',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderRadius: 12,
+  },
+  pressed: {backgroundColor: '#FF4B00'},
+  actionText: {color: 'white', fontWeight: '600'},
+  warning: {color: '#B23A3A', marginTop: 8},
+  page: {flex: 1, backgroundColor: '#F5F7F2'},
   body: {padding: 20, paddingTop: 32, paddingBottom: 60},
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  brand: {fontWeight: '900', letterSpacing: 2, color: '#146052'},
+  brand: {fontWeight: '900', letterSpacing: 2, color: '#146B32'},
   title: {
     fontWeight: '700',
     fontSize: 34,
-    color: '#172f2c',
+    color: '#17231B',
     marginVertical: 22,
   },
-  meta: {color: '#566964', fontSize: 12, lineHeight: 20},
+  meta: {color: '#59665D', fontSize: 12, lineHeight: 20},
   chip: {
     paddingHorizontal: 16,
     paddingVertical: 14,
-    borderRadius: 24,
+    borderRadius: 16,
     backgroundColor: '#e5eae4',
     marginRight: 8,
   },
   active: {backgroundColor: '#b6edca'},
   card: {
-    backgroundColor: '#113e38',
+    backgroundColor: '#0F5526',
     padding: 22,
     borderRadius: 22,
     marginTop: 18,
@@ -252,11 +284,11 @@ const s = StyleSheet.create({
   heading: {
     fontWeight: '700',
     fontSize: 20,
-    color: '#172f2c',
+    color: '#17231B',
     marginVertical: 10,
   },
   entry: {paddingVertical: 16, borderBottomWidth: 1, borderColor: '#dce2dd'},
   details: {flex: 1, marginRight: 10},
-  name: {fontSize: 15, fontWeight: '600', color: '#172f2c'},
-  credit: {color: '#087252'},
+  name: {fontSize: 15, fontWeight: '600', color: '#17231B'},
+  credit: {color: '#146B32'},
 });
