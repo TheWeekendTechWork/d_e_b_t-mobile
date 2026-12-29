@@ -1,9 +1,9 @@
+import {FitText, Sheet, useLayout, Reveal} from './Adaptive';
 import React, {useEffect, useMemo, useState} from 'react';
 import {
   View,
   Text,
   Pressable,
-  Modal,
   ScrollView,
   StyleSheet,
   NativeModules,
@@ -101,7 +101,7 @@ function Details({
   const [page, setPage] = useState(0);
   const count = Math.max(1, Math.ceil(items.length / 20));
   return (
-    <Modal visible animationType="slide" onRequestClose={close}>
+    <Sheet visible animationType="slide" onRequestClose={close}>
       <View style={s.modal}>
         <View style={s.row}>
           <Text style={[s.title, s.flex]}>{title}</Text>
@@ -142,7 +142,7 @@ function Details({
           </View>
         )}
       </View>
-    </Modal>
+    </Sheet>
   );
 }
 const bucketWidth = 38;
@@ -176,9 +176,7 @@ function Flow({stats: v, open}: Section) {
         style={s.hero}
         onPress={() => open('Net cash flow', v.rows)}>
         <Text style={s.light}>Net cash flow ↗</Text>
-        <Text style={s.total} adjustsFontSizeToFit numberOfLines={1}>
-          {rupees(v.net)}
-        </Text>
+        <FitText style={s.total}>{rupees(v.net)}</FitText>
         <Text style={s.light}>
           {v.rows.length} transactions · {v.length} days
         </Text>
@@ -636,12 +634,9 @@ function Calendar({stats: v, open}: Section) {
               <Text style={[s.strong, level > 2 && s.white]}>
                 {i - offset + 1}
               </Text>
-              <Text
-                adjustsFontSizeToFit
-                numberOfLines={1}
-                style={[s.tick, level > 2 && s.white]}>
+              <FitText style={[s.tick, level > 2 && s.white]}>
                 {v.map.has(date) ? '₹' + Math.round(value / 100) : '–'}
-              </Text>
+              </FitText>
             </Pressable>
           );
         })}
@@ -832,6 +827,7 @@ function Budgets({
   );
 }
 export function VisualAction({data}: {data: Workspace}) {
+  const {columns} = useLayout();
   const [account, pick] = useState(0);
   const [period, choose] = useState('30D');
   const [from, start] = useState(startFor('30d', data.today)),
@@ -910,53 +906,61 @@ export function VisualAction({data}: {data: Workspace}) {
                 accessibilityRole="tab"
                 accessibilityState={{selected: tab === name}}
                 onPress={() => select(name)}
-                style={[s.tab, tab === name && s.activeTab]}>
+                style={[
+                  s.tab,
+                  columns && s.wideTab,
+                  tab === name && s.activeTab,
+                ]}>
                 <Text style={[s.tabLabel, tab === name && s.light]}>
                   {name}
                 </Text>
               </Pressable>
             ))}
           </View>
-          {tab === 'Budgets' ? (
-            <Budgets
-              key={key}
-              id={idx < 0 ? 'all' : String(account)}
-              initial={last.slice(0, 7)}
-              {...{all, open, catalog: data.catalog}}
-            />
-          ) : !stats.rows.length ? (
-            <Card title="No transactions in this range">
-              {latest ? (
-                <Text
-                  style={s.link}
-                  onPress={() => {
-                    start(startFor('30d', latest));
-                    end(latest);
-                    choose('Custom');
-                  }}>
-                  View latest 30 days through {latest} →
-                </Text>
-              ) : (
-                <Text style={s.note}>
-                  No recorded activity for this account.
-                </Text>
-              )}
-            </Card>
-          ) : (
-            <>
-              {tab === 'Cash flow' && <Flow key={key} {...{stats, open}} />}
-              {tab === 'Allocation' && (
-                <Allocation key={key} {...{stats, open}} />
-              )}
-              {tab === 'Patterns' && (
-                <Patterns
-                  key={key}
-                  {...{stats, open, all, catalog: data.catalog}}
-                />
-              )}
-              {tab === 'Calendar' && <Calendar key={key} {...{stats, open}} />}
-            </>
-          )}
+          <Reveal key={tab}>
+            {tab === 'Budgets' ? (
+              <Budgets
+                key={key}
+                id={idx < 0 ? 'all' : String(account)}
+                initial={last.slice(0, 7)}
+                {...{all, open, catalog: data.catalog}}
+              />
+            ) : !stats.rows.length ? (
+              <Card title="No transactions in this range">
+                {latest ? (
+                  <Text
+                    style={s.link}
+                    onPress={() => {
+                      start(startFor('30d', latest));
+                      end(latest);
+                      choose('Custom');
+                    }}>
+                    View latest 30 days through {latest} →
+                  </Text>
+                ) : (
+                  <Text style={s.note}>
+                    No recorded activity for this account.
+                  </Text>
+                )}
+              </Card>
+            ) : (
+              <>
+                {tab === 'Cash flow' && <Flow key={key} {...{stats, open}} />}
+                {tab === 'Allocation' && (
+                  <Allocation key={key} {...{stats, open}} />
+                )}
+                {tab === 'Patterns' && (
+                  <Patterns
+                    key={key}
+                    {...{stats, open, all, catalog: data.catalog}}
+                  />
+                )}
+                {tab === 'Calendar' && (
+                  <Calendar key={key} {...{stats, open}} />
+                )}
+              </>
+            )}
+          </Reveal>
         </>
       )}
       {dialog && <Details {...dialog} close={() => show(undefined)} />}
@@ -973,6 +977,7 @@ const s = StyleSheet.create({
   },
   title: {fontSize: 18, fontWeight: '700', color: '#17231B', marginBottom: 8},
   row: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -1002,6 +1007,7 @@ const s = StyleSheet.create({
   light: {color: '#D6F0DF'},
   total: {fontSize: 32, fontWeight: '700', color: 'white', marginVertical: 10},
   modal: {backgroundColor: 'white', flex: 1, padding: 20},
+  wideTab: {flexBasis: '18%'},
   tabs: {flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 10},
   tab: {
     flexGrow: 1,
@@ -1049,7 +1055,8 @@ const s = StyleSheet.create({
     borderColor: '#CFD6CC',
     padding: 12,
     borderRadius: 12,
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 125,
   },
   button: {backgroundColor: 'black', padding: 14, borderRadius: 12},
   disabled: {opacity: 0.45},

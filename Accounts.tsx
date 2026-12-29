@@ -1,6 +1,6 @@
+import {FitText, Sheet, useLayout, Reveal} from './Adaptive';
 import React, {useMemo, useState} from 'react';
 import {
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -8,7 +8,14 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import {Bank, Workspace, history, close, forecast, transfers} from './accountModel';
+import {
+  Bank,
+  Workspace,
+  history,
+  close,
+  forecast,
+  transfers,
+} from './accountModel';
 import {periodHistory, PeriodHistory} from './accountHistory';
 import {shift, startFor} from './analytics';
 import {range, periods} from './report';
@@ -173,7 +180,7 @@ function Details({
   const lifetime = flows(false),
     after = flows(true);
   return (
-    <Modal visible animationType="slide" onRequestClose={dismiss}>
+    <Sheet visible animationType="slide" onRequestClose={dismiss}>
       <View style={s.modal}>
         <View style={s.row}>
           <Text style={[s.title, s.flex]}>{a.name}</Text>
@@ -226,7 +233,7 @@ function Details({
           </View>
         </ScrollView>
       </View>
-    </Modal>
+    </Sheet>
   );
 }
 function Statement({data}: {data: Workspace}) {
@@ -423,6 +430,7 @@ function Health({data}: {data: Workspace}) {
 }
 
 export function Accounts({data, initial}: {data: Workspace; initial: number}) {
+  const {columns} = useLayout();
   const {accounts, today} = data;
   const [tab, setTab] = useState(0),
     [selected, select] = useState(initial);
@@ -471,9 +479,7 @@ export function Accounts({data, initial}: {data: Workspace; initial: number}) {
     <>
       <View style={s.hero}>
         <Text style={s.light}>Total balance · {active.length} active</Text>
-        <Text style={s.total} numberOfLines={1} adjustsFontSizeToFit>
-          {cash(total(active))}
-        </Text>
+        <FitText style={s.total}>{cash(total(active))}</FitText>
         {metrics.map(([name, n]) => (
           <View style={s.row} key={name}>
             <Text style={s.light}>{name}</Text>
@@ -489,145 +495,159 @@ export function Accounts({data, initial}: {data: Workspace; initial: number}) {
           select(0);
         }}
       />
-      {tab === 2 ? (
-        <Health data={data} />
-      ) : !visible.length ? (
-        <Text style={s.note}>No {tab ? 'archived' : 'active'} accounts.</Text>
-      ) : (
-        <>
-          <Choices
-            values={['All time', ...periods.filter(p => p !== 'All time')]}
-            selected={period}
-            choose={setPeriod}
-          />
-          {period === 'Custom' && (
-            <View style={s.row}>
-              <TextInput
-                accessibilityLabel="From"
-                style={s.input}
-                placeholder="YYYY-MM-DD"
-                maxLength={10}
-                value={from}
-                onChangeText={setFrom}
-              />
-              <TextInput
-                accessibilityLabel="To"
-                style={s.input}
-                placeholder="YYYY-MM-DD"
-                maxLength={10}
-                value={to}
-                onChangeText={setTo}
-              />
-            </View>
-          )}
-          {!combined ? (
-            <Text style={s.red}>
-              Enter valid YYYY-MM-DD dates through today.
-            </Text>
-          ) : (
-            <>
-              <Text style={s.note}>
-                {first} – {end} · {visible.length} accounts
+      <Reveal key={tab}>
+        {tab === 2 ? (
+          <Health data={data} />
+        ) : !visible.length ? (
+          <Text style={s.note}>No {tab ? 'archived' : 'active'} accounts.</Text>
+        ) : (
+          <>
+            <Choices
+              values={['All time', ...periods.filter(p => p !== 'All time')]}
+              selected={period}
+              choose={setPeriod}
+            />
+            {period === 'Custom' && (
+              <View style={s.row}>
+                <TextInput
+                  accessibilityLabel="From"
+                  style={s.input}
+                  placeholder="YYYY-MM-DD"
+                  maxLength={10}
+                  value={from}
+                  onChangeText={setFrom}
+                />
+                <TextInput
+                  accessibilityLabel="To"
+                  style={s.input}
+                  placeholder="YYYY-MM-DD"
+                  maxLength={10}
+                  value={to}
+                  onChangeText={setTo}
+                />
+              </View>
+            )}
+            {!combined ? (
+              <Text style={s.red}>
+                Enter valid YYYY-MM-DD dates through today.
               </Text>
-              {visible.map((a, i) => {
-                const t = trends[i],
-                  days = rows[i].days;
-                return (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={'View ' + a.name + ' details'}
-                    key={a.id}
-                    onPress={() => select(a.id)}
-                    style={[
-                      s.panel,
-                      {backgroundColor: accountCardColor(String(a.id))},
-                    ]}>
-                    <View style={s.row}>
-                      <Text style={[s.title, s.flex]}>{a.name}</Text>
-                      <Text style={s.note}>{type(a)} ↗</Text>
-                    </View>
-                    <Text style={[s.amount, a.balance < 0 && s.red]}>
-                      {cash(a.balance)}
-                    </Text>
-                    <Line label="Period change" value={t.closing - t.opening} />
-                    <Trend mini trend={t} />
-                    <View style={s.row}>
-                      <Text style={s.bold}>In {cash(t.incoming)}</Text>
-                      <Text style={s.red}>Out {cash(t.outgoing)}</Text>
-                    </View>
-                    <Text style={s.note}>
-                      Lifetime · {a.activity.length} transactions
-                      {days.length
-                        ? ' · Last ' + days[days.length - 1].date
-                        : ''}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-              <View style={s.panel}>
-                <Text style={s.title}>Consolidated trends</Text>
-                <Comparison
-                  key={first + end + tab}
-                  trend={combined}
-                  compare={!!start}
-                />
-                {visible.some(a => first <= a.baselineAt.slice(0, 10)) && (
-                  <Text style={s.note}>
-                    Balances before the verified dates are estimates.
-                  </Text>
-                )}
-              </View>
-              <View style={s.panel}>
-                <Text style={s.title}>Balance distribution</Text>
+            ) : (
+              <>
                 <Text style={s.note}>
-                  Positive closing balances · {cash(positive)}
+                  {first} – {end} · {visible.length} accounts
                 </Text>
-                {distribution.map(({account, amount}) => (
-                  <Pressable
-                    accessibilityRole="button"
-                    key={account.id}
-                    onPress={() => select(account.id)}
-                    style={s.divider}>
-                    <Line
-                      label={
-                        account.name +
-                        ' · ' +
-                        ((100 * amount) / positive).toFixed(1) +
-                        '%'
-                      }
-                      value={amount}
-                    />
-                    <View style={s.track}>
-                      <View
+                <View style={columns && s.grid}>
+                  {visible.map((a, i) => {
+                    const t = trends[i],
+                      days = rows[i].days;
+                    return (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={'View ' + a.name + ' details'}
+                        key={a.id}
+                        onPress={() => select(a.id)}
                         style={[
-                          s.portion,
-                          {
-                            width: ((100 * amount) / positive +
-                              '%') as `${number}%`,
-                          },
-                        ]}
+                          s.panel,
+                          columns && s.tile,
+                          {backgroundColor: accountCardColor(String(a.id))},
+                        ]}>
+                        <View style={s.row}>
+                          <Text style={[s.title, s.flex]}>{a.name}</Text>
+                          <Text style={s.note}>{type(a)} ↗</Text>
+                        </View>
+                        <Text style={[s.amount, a.balance < 0 && s.red]}>
+                          {cash(a.balance)}
+                        </Text>
+                        <Line
+                          label="Period change"
+                          value={t.closing - t.opening}
+                        />
+                        <Trend mini trend={t} />
+                        <View style={s.row}>
+                          <Text style={s.bold}>In {cash(t.incoming)}</Text>
+                          <Text style={s.red}>Out {cash(t.outgoing)}</Text>
+                        </View>
+                        <Text style={s.note}>
+                          Lifetime · {a.activity.length} transactions
+                          {days.length
+                            ? ' · Last ' + days[days.length - 1].date
+                            : ''}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <View style={s.panel}>
+                  <Text style={s.title}>Consolidated trends</Text>
+                  <Comparison
+                    key={first + end + tab}
+                    trend={combined}
+                    compare={!!start}
+                  />
+                  {visible.some(a => first <= a.baselineAt.slice(0, 10)) && (
+                    <Text style={s.note}>
+                      Balances before the verified dates are estimates.
+                    </Text>
+                  )}
+                </View>
+                <View style={s.panel}>
+                  <Text style={s.title}>Balance distribution</Text>
+                  <Text style={s.note}>
+                    Positive closing balances · {cash(positive)}
+                  </Text>
+                  {distribution.map(({account, amount}) => (
+                    <Pressable
+                      accessibilityRole="button"
+                      key={account.id}
+                      onPress={() => select(account.id)}
+                      style={s.divider}>
+                      <Line
+                        label={
+                          account.name +
+                          ' · ' +
+                          ((100 * amount) / positive).toFixed(1) +
+                          '%'
+                        }
+                        value={amount}
                       />
-                    </View>
-                  </Pressable>
-                ))}
-              </View>
-              {index >= 0 && (
-                <Details
-                  account={visible[index]}
-                  trend={trends[index]}
-                  compare={!!start}
-                  dismiss={() => select(0)}
-                />
-              )}
-            </>
-          )}
-        </>
-      )}
+                      <View style={s.track}>
+                        <View
+                          style={[
+                            s.portion,
+                            {
+                              width: ((100 * amount) / positive +
+                                '%') as `${number}%`,
+                            },
+                          ]}
+                        />
+                      </View>
+                    </Pressable>
+                  ))}
+                </View>
+                {index >= 0 && (
+                  <Details
+                    account={visible[index]}
+                    trend={trends[index]}
+                    compare={!!start}
+                    dismiss={() => select(0)}
+                  />
+                )}
+              </>
+            )}
+          </>
+        )}
+      </Reveal>
     </>
   );
 }
 
 const s = StyleSheet.create({
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+  },
+  tile: {width: '49%'},
   modal: {flex: 1, backgroundColor: '#F5F7F2', padding: 18},
   row: {
     flexDirection: 'row',
@@ -678,14 +698,16 @@ const s = StyleSheet.create({
     borderColor: '#E4E8E1',
   },
   cell: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 120,
     padding: 10,
     backgroundColor: '#F5F7F2',
     borderRadius: 12,
     gap: 4,
   },
   input: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 125,
     padding: 10,
     backgroundColor: '#FAFBF8',
     borderRadius: 10,

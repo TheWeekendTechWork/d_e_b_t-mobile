@@ -141,3 +141,17 @@ unauthenticated desktop API on loopback and avoid forwarding it directly.
 
 From the mobile repository root run `npm run lint`, `npx tsc --noEmit` and
 `npm test -- --runInBand --watchman=false`.
+
+## Adaptive navigation
+
+The app measures the available window after system bars and keyboard insets.
+Compact phones use short dock labels. Wide windows and landscape phones
+with sufficient height use a left navigation rail. Dashboard and Accounts
+switch to two columns when width and text scale allow. The layout responds
+to window resizing without changing the selected menu or filters. Android
+Back returns to Dashboard after closing any open detail sheet.
+
+Screen entrances, section changes and the loading placeholder follow the
+Android reduced-motion setting. Test resizing with a filter selected, open
+the keyboard, and verify the dock and Refresh control stay accessible.
+Window size drives layout. The app does not detect a physical hinge.

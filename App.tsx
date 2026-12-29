@@ -1,3 +1,11 @@
+import {
+  FitText,
+  Loading,
+  MotionSettings,
+  Reveal,
+  useLayout,
+  WindowBounds,
+} from './Adaptive';
 import {Transactions} from './Transactions';
 import React, {useEffect, useState} from 'react';
 import {
@@ -37,7 +45,11 @@ export default function App() {
     return () => sub.remove();
   }, [selected]);
   return (
-    <Screen key={selected ?? 'home'} initial={selected} navigate={select} />
+    <MotionSettings>
+      <WindowBounds>
+        <Screen key={selected ?? 'home'} initial={selected} navigate={select} />
+      </WindowBounds>
+    </MotionSettings>
   );
 }
 function Screen({
@@ -48,6 +60,9 @@ function Screen({
   navigate: (id?: number | 'VisualAction' | 'Transactions') => void;
 }) {
   const report = typeof initial === 'string';
+  const {rail, compact, padding, short} = useLayout();
+  const title =
+    initial === undefined ? 'Dashboard' : report ? initial : 'Accounts';
   const scroll = React.useRef<ScrollView>(null);
   const [ledger, setLedger] = useState<Ledger>();
   const [selected, select] = useState(initial);
@@ -130,169 +145,176 @@ function Screen({
   const entries =
     ledger?.entries.filter(e => e.account_id === account?.id) ?? [];
   return (
-    <View style={s.page}>
-      <StatusBar backgroundColor="#F5F7F2" barStyle="dark-content" />
-      <View style={s.header}>
-        <Text style={s.brand}>D.E.B.T.</Text>
-        <Pressable
-          accessibilityLabel="Me?"
-          accessibilityRole="button"
-          style={s.me}
-          onPress={() => setPanel(true)}>
-          <Text style={s.name}>Me?</Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Refresh"
-          disabled={loading}
-          onPress={refresh}
-          style={({pressed}) => [s.action, pressed && s.pressed]}>
-          <Text style={s.actionText}>
-            {loading ? 'Refreshing…' : '↻  Refresh'}
-          </Text>
-        </Pressable>
-      </View>
-      {reminder?.due && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Renew token"
-          style={s.notice}
-          onPress={() => setPanel(true)}>
-          <Text style={s.warning}>{reminder.message} · Renewal guide →</Text>
-        </Pressable>
-      )}
-      <ScrollView
-        ref={scroll}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={s.body}
-        refreshControl={
-          <RefreshControl
-            refreshing={loading && !!(ledger || snapshot)}
-            onRefresh={refresh}
-          />
-        }>
-        {sync && (
-          <Text style={sync.stale ? s.warning : s.meta}>
-            {sync.updated
-              ? (sync.stale
-                  ? 'Refresh failed · Saved '
-                  : 'Read only · Updated ') +
-                new Date(sync.updated).toLocaleString()
-              : 'USB · Read only'}
-          </Text>
-        )}
-        {initial !== undefined && (
+    <View style={[s.page, rail && s.rail]}>
+      <View style={[s.main, !rail && s.center]}>
+        <StatusBar backgroundColor="#F5F7F2" barStyle="dark-content" />
+        <View
+          style={[s.header, {paddingHorizontal: padding}, short && s.short]}>
+          <FitText
+            accessibilityRole="header"
+            style={[s.brand, compact && s.small]}>
+            {title}
+          </FitText>
+          <Pressable
+            accessibilityLabel="Me?"
+            accessibilityRole="button"
+            style={s.me}
+            onPress={() => setPanel(true)}>
+            <Text style={s.name}>Me?</Text>
+          </Pressable>
           <Pressable
             accessibilityRole="button"
-            style={s.back}
-            onPress={() => navigate()}>
-            <Text style={s.credit}>‹ Dashboard</Text>
-          </Pressable>
-        )}
-        <Text style={s.title}>
-          {initial === undefined ? 'Dashboard' : report ? initial : 'Accounts'}
-        </Text>
-        {snapshot && <Dashboard data={snapshot} open={navigate} />}
-        {loading && !snapshot && !ledger && (
-          <ActivityIndicator
-            accessibilityLabel="Loading accounts"
-            color="#126556"
-          />
-        )}
-        {failed && (
-          <View style={s.card}>
-            <Text style={s.white}>Can’t reach your ledger</Text>
-            <Text style={s.light}>
-              Check your internet connection and cloud setup, or start the USB
-              bridge if using desktop mode.
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={refresh}
-              style={s.retry}>
-              <Text style={s.name}>Try again</Text>
-            </Pressable>
-          </View>
-        )}
-        {ledger &&
-          report &&
-          (ledger.workspace ? (
-            initial === 'Transactions' ? (
-              <Transactions
-                data={ledger.workspace}
-                top={() => scroll.current?.scrollTo({y: 0, animated: false})}
+            accessibilityLabel="Refresh"
+            disabled={loading}
+            onPress={refresh}
+            style={({pressed}) => [
+              s.action,
+              compact && s.square,
+              pressed && s.pressed,
+            ]}>
+            {loading ? (
+              <ActivityIndicator
+                color="white"
+                accessibilityLabel="Refreshing"
               />
             ) : (
-              <VisualAction data={ledger.workspace} />
-            )
-          ) : (
-            <Text style={s.meta}>
-              {initial} needs a full Turso snapshot. Connect to Turso and tap
-              Refresh.
-            </Text>
-          ))}
-        {ledger?.workspace && !report && (
-          <Accounts data={ledger.workspace} initial={initial ?? 0} />
-        )}
-        {!report && ledger && !ledger.workspace && !account && (
-          <Text style={s.meta}>
-            No active accounts. Add one on desktop, then pull down to refresh.
-          </Text>
-        )}
-        {!report && account && !ledger?.workspace && (
-          <>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              {ledger?.accounts.map(a => (
-                <Pressable
-                  key={a.id}
-                  accessibilityRole="button"
-                  accessibilityState={{selected: a.id === account.id}}
-                  onPress={() => select(a.id)}
-                  style={[s.chip, a.id === account.id && s.active]}>
-                  <Text style={s.name}>{a.name}</Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-            <View style={s.card}>
-              <Text style={s.light}>
-                {account.account_type.replace('_', ' ')} / {account.name}
+              <Text style={[s.actionText, compact && s.symbol]}>
+                {compact ? '↻' : '↻  Refresh'}
               </Text>
-              <Text style={s.balance} adjustsFontSizeToFit numberOfLines={1}>
-                {money(account.current_balance)}
-              </Text>
-              <Text style={s.light}>Current balance</Text>
-            </View>
-            <View style={s.row}>
-              <Text style={s.heading}>Recent activity</Text>
-              <Text style={s.meta}>Latest 20</Text>
-            </View>
-            {!entries.length && (
-              <Text style={s.meta}>No transactions yet.</Text>
             )}
-            {entries.map(e => {
-              const credit = e.transaction_type === 'CREDIT';
-              return (
-                <View key={e.id} style={[s.row, s.entry]}>
-                  <View style={s.details}>
-                    <Text style={s.name}>{e.description}</Text>
-                    <Text style={s.meta}>
-                      {e.transaction_date} · {e.category || 'Uncategorized'}
-                    </Text>
-                  </View>
-                  <Text style={[s.name, credit && s.credit]}>
-                    {credit ? '+' : '−'}
-                    {money(e.amount)}
+          </Pressable>
+        </View>
+        <ScrollView
+          ref={scroll}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[s.body, {paddingHorizontal: padding}]}
+          refreshControl={
+            <RefreshControl
+              refreshing={loading && !!(ledger || snapshot)}
+              onRefresh={refresh}
+            />
+          }>
+          {reminder?.due && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Renew token"
+              style={s.notice}
+              onPress={() => setPanel(true)}>
+              <Text style={s.warning}>
+                {reminder.message} · Renewal guide →
+              </Text>
+            </Pressable>
+          )}
+          {sync && (
+            <Text style={sync.stale ? s.warning : s.meta}>
+              {sync.updated
+                ? (sync.stale
+                    ? 'Refresh failed · Saved '
+                    : 'Read only · Updated ') +
+                  new Date(sync.updated).toLocaleString()
+                : 'USB · Read only'}
+            </Text>
+          )}
+          {loading && !snapshot && !ledger && <Loading name={title} />}
+          <Reveal key={ledger || snapshot ? 'ready' : 'pending'}>
+            {snapshot && <Dashboard data={snapshot} open={navigate} />}
+            {failed && (
+              <View style={s.card}>
+                <Text style={s.white}>Can’t reach your ledger</Text>
+                <Text style={s.light}>
+                  Check your internet connection and cloud setup, or start the
+                  USB bridge if using desktop mode.
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={refresh}
+                  style={s.retry}>
+                  <Text style={s.name}>Try again</Text>
+                </Pressable>
+              </View>
+            )}
+            {ledger &&
+              report &&
+              (ledger.workspace ? (
+                initial === 'Transactions' ? (
+                  <Transactions
+                    data={ledger.workspace}
+                    top={() =>
+                      scroll.current?.scrollTo({y: 0, animated: false})
+                    }
+                  />
+                ) : (
+                  <VisualAction data={ledger.workspace} />
+                )
+              ) : (
+                <Text style={s.meta}>
+                  {initial} needs a full Turso snapshot. Connect to Turso and
+                  tap Refresh.
+                </Text>
+              ))}
+            {ledger?.workspace && !report && (
+              <Accounts data={ledger.workspace} initial={initial ?? 0} />
+            )}
+            {!report && ledger && !ledger.workspace && !account && (
+              <Text style={s.meta}>
+                No active accounts. Add one on desktop, then pull down to
+                refresh.
+              </Text>
+            )}
+            {!report && account && !ledger?.workspace && (
+              <>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                  {ledger?.accounts.map(a => (
+                    <Pressable
+                      key={a.id}
+                      accessibilityRole="button"
+                      accessibilityState={{selected: a.id === account.id}}
+                      onPress={() => select(a.id)}
+                      style={[s.chip, a.id === account.id && s.active]}>
+                      <Text style={s.name}>{a.name}</Text>
+                    </Pressable>
+                  ))}
+                </ScrollView>
+                <View style={s.card}>
+                  <Text style={s.light}>
+                    {account.account_type.replace('_', ' ')} / {account.name}
                   </Text>
+                  <FitText style={s.balance}>
+                    {money(account.current_balance)}
+                  </FitText>
+                  <Text style={s.light}>Current balance</Text>
                 </View>
-              );
-            })}
-          </>
-        )}
-      </ScrollView>
+                <View style={s.row}>
+                  <Text style={s.heading}>Recent activity</Text>
+                  <Text style={s.meta}>Latest 20</Text>
+                </View>
+                {!entries.length && (
+                  <Text style={s.meta}>No transactions yet.</Text>
+                )}
+                {entries.map(e => {
+                  const credit = e.transaction_type === 'CREDIT';
+                  return (
+                    <View key={e.id} style={[s.row, s.entry]}>
+                      <View style={s.details}>
+                        <Text style={s.name}>{e.description}</Text>
+                        <Text style={s.meta}>
+                          {e.transaction_date} · {e.category || 'Uncategorized'}
+                        </Text>
+                      </View>
+                      <Text style={[s.name, credit && s.credit]}>
+                        {credit ? '+' : '−'}
+                        {money(e.amount)}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </>
+            )}
+          </Reveal>
+        </ScrollView>
+      </View>
       <Dock
-        active={
-          initial === undefined ? 'Dashboard' : report ? initial : 'Accounts'
-        }
+        active={title}
         onSelect={name => {
           if (name === 'Dashboard') {
             if (initial !== undefined) {
@@ -312,24 +334,38 @@ function Screen({
   );
 }
 const s = StyleSheet.create({
-  notice: {paddingHorizontal: 20, paddingBottom: 10},
+  center: {alignSelf: 'center'},
+  notice: {paddingBottom: 8},
+  rail: {flexDirection: 'row-reverse'},
+  main: {width: '100%', flex: 1, maxWidth: 1024},
+  short: {paddingVertical: 2},
+  symbol: {fontSize: 18},
+  square: {width: 48, paddingHorizontal: 0, paddingVertical: 0},
+  small: {fontSize: 18},
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 20,
-    paddingTop: 16,
+    paddingTop: 8,
     paddingBottom: 8,
     gap: 10,
   },
   me: {
-    paddingHorizontal: 12,
+    minHeight: 48,
+    minWidth: 48,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 8,
     paddingVertical: 12,
     borderRadius: 16,
     backgroundColor: 'rgba(20,107,50,0.11)',
   },
-  back: {paddingTop: 18, paddingBottom: 6},
+
   action: {
     backgroundColor: '#000000',
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderRadius: 12,
@@ -337,21 +373,15 @@ const s = StyleSheet.create({
   pressed: {backgroundColor: '#FF4B00'},
   actionText: {color: 'white', fontWeight: '600'},
   warning: {color: '#B23A3A', marginTop: 8},
-  page: {flex: 1, backgroundColor: '#F5F7F2'},
-  body: {padding: 20, paddingTop: 0, paddingBottom: 24},
+  page: {flex: 1, justifyContent: 'center', backgroundColor: '#F5F7F2'},
+  body: {paddingBottom: 24},
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  brand: {flex: 1, fontWeight: '900', letterSpacing: 2, color: '#146B32'},
-  title: {
-    fontWeight: '700',
-    fontSize: 34,
-    color: '#17231B',
-    marginVertical: 22,
-  },
-  meta: {color: '#59665D', fontSize: 12, lineHeight: 20},
+  brand: {flex: 1, fontWeight: '800', fontSize: 25, color: '#146B32'},
+  meta: {marginBottom: 8, color: '#59665D', fontSize: 12, lineHeight: 20},
   chip: {
     paddingHorizontal: 16,
     paddingVertical: 14,

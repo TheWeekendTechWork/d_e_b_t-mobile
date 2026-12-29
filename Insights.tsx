@@ -1,12 +1,6 @@
+import {Sheet} from './Adaptive';
 import React, {useState} from 'react';
-import {
-  View,
-  Text,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Modal,
-} from 'react-native';
+import {View, Text, Pressable, ScrollView, StyleSheet} from 'react-native';
 import {money} from './ledger';
 import {Report, measures} from './report';
 import {shift} from './analytics';
@@ -20,14 +14,36 @@ export function Choices({
   selected: string;
   choose: (v: string) => void;
 }) {
+  const strip = React.useRef<ScrollView>(null);
+  const [width, measure] = useState(0);
+  const positions = React.useRef(new Map<number, {x: number; width: number}>());
+  const index = values.indexOf(selected);
+  const center = React.useCallback(() => {
+    const item = positions.current.get(index);
+    if (item && width) {
+      strip.current?.scrollTo({
+        x: Math.max(0, item.x + (item.width - width) / 2),
+        animated: false,
+      });
+    }
+  }, [index, width]);
+  React.useEffect(center, [center]);
   return (
     <ScrollView
+      ref={strip}
+      onLayout={event => measure(event.nativeEvent.layout.width)}
       horizontal
-      showsHorizontalScrollIndicator={false}
+      showsHorizontalScrollIndicator={true}
       contentContainerStyle={s.options}>
       {values.map((v, i) => (
         <Pressable
           accessibilityRole="button"
+          onLayout={event => {
+            positions.current.set(i, event.nativeEvent.layout);
+            if (i === index) {
+              center();
+            }
+          }}
           accessibilityLabel={v}
           accessibilityState={{selected: v === selected}}
           key={i}
@@ -235,7 +251,7 @@ export function Insights({
         )}
       </View>
       {dialog && (
-        <Modal
+        <Sheet
           visible
           animationType="slide"
           onRequestClose={() => setDialog(undefined)}>
@@ -280,7 +296,7 @@ export function Insights({
               </Text>
             </View>
           </View>
-        </Modal>
+        </Sheet>
       )}
     </>
   );
@@ -307,8 +323,14 @@ const s = StyleSheet.create({
     flexWrap: 'wrap',
   },
   detail: {color: '#17231B', fontWeight: '600', flex: 1},
-  options: {gap: 6, paddingBottom: 10},
-  pill: {backgroundColor: '#E6F0EA', borderRadius: 16, padding: 12},
+  options: {gap: 6, paddingBottom: 6},
+  pill: {
+    backgroundColor: '#E6F0EA',
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    minHeight: 48,
+    justifyContent: 'center',
+  },
   metric: {borderTopWidth: 1, borderColor: '#E4E8E1', paddingVertical: 10},
   track: {
     height: 6,

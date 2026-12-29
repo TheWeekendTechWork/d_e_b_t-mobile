@@ -1,12 +1,6 @@
+import {FitText, Sheet, useLayout} from './Adaptive';
 import React from 'react';
-import {
-  Modal,
-  ScrollView,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import {ScrollView, Pressable, StyleSheet, Text, View} from 'react-native';
 
 const tabs = ['Dashboard', 'Accounts', 'VisualAction', 'Transactions'] as const;
 type Tab = (typeof tabs)[number];
@@ -47,8 +41,9 @@ export function Dock({
   active: Tab;
   onSelect: (name: Tab) => void;
 }) {
+  const {rail, short, compact} = useLayout();
   return (
-    <View style={s.dock}>
+    <View style={[s.dock, rail && s.rail, !rail && compact && s.tight]}>
       {tabs.map(tab => {
         const home = tab === active;
         return (
@@ -60,18 +55,25 @@ export function Dock({
             onPress={() => onSelect(tab)}
             style={({pressed}) => [
               s.tab,
+              short && s.short,
               home && s.active,
               pressed && s.pressed,
             ]}>
-            <View style={s.icon}>
-              <Icon active={home} tab={tab} />
-            </View>
-            <Text
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              style={[s.label, home && s.white]}>
-              {tab}
-            </Text>
+            {!short && (
+              <View style={s.icon}>
+                <Icon active={home} tab={tab} />
+              </View>
+            )}
+            <FitText style={[s.label, home && s.white]}>
+              {compact && !rail
+                ? {
+                    Dashboard: 'Home',
+                    Accounts: 'Accounts',
+                    VisualAction: 'Visuals',
+                    Transactions: 'Ledger',
+                  }[tab]
+                : tab}
+            </FitText>
           </Pressable>
         );
       })}
@@ -89,7 +91,7 @@ export function InfoPanel({
   close: () => void;
 }) {
   return (
-    <Modal transparent animationType="fade" onRequestClose={close} visible>
+    <Sheet transparent animationType="fade" onRequestClose={close} visible>
       <View style={s.overlay}>
         <Pressable
           accessibilityLabel="Dismiss"
@@ -141,7 +143,7 @@ export function InfoPanel({
           </Pressable>
         </View>
       </View>
-    </Modal>
+    </Sheet>
   );
 }
 
@@ -157,6 +159,16 @@ const s = StyleSheet.create({
     marginVertical: 8,
     color: '#0F5526',
   },
+  rail: {
+    width: 100,
+    marginHorizontal: 6,
+    flexDirection: 'column',
+    alignSelf: 'center',
+    height: '96%',
+    maxHeight: 460,
+  },
+  short: {justifyContent: 'center', paddingVertical: 2},
+  tight: {marginHorizontal: 3, marginBottom: 4, padding: 2},
   dock: {
     marginHorizontal: 10,
     marginBottom: 12,
@@ -171,6 +183,8 @@ const s = StyleSheet.create({
   },
   tab: {
     flex: 1,
+    minHeight: 48,
+    justifyContent: 'center',
     alignItems: 'center',
     borderRadius: 18,
     paddingVertical: 8,

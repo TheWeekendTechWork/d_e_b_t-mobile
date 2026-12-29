@@ -140,7 +140,7 @@ test('switches active accounts, shows server balances and refreshes', async () =
   );
   expect(labels()).toContain('123.45');
   expect(labels()).not.toMatch(/Closed|Refund/);
-  await act(async () => buttons()[2].props.onPress());
+  await act(async () => buttons()[1].props.onPress());
   expect(labels()).toContain('Refund');
   expect(labels()).toContain('400.00');
   request.mockResolvedValue(response([]));
@@ -377,4 +377,22 @@ test('Transactions pages the full snapshot and filters archived recurring entrie
   } finally {
     delete NativeModules.DebtCloud;
   }
+});
+
+test('shows a loading placeholder until the dashboard is available', async () => {
+  let finish!: (value: ReturnType<typeof snapshot>) => void;
+  request.mockReturnValue(
+    new Promise(resolve => {
+      finish = resolve;
+    }),
+  );
+  await act(async () => {
+    app = create(<App />);
+  });
+  expect(labels()).toContain('Loading Dashboard');
+  await act(async () => {
+    finish(snapshot([account]));
+  });
+  expect(labels()).not.toContain('Loading Dashboard');
+  expect(labels()).toContain('Total balance');
 });
