@@ -11,11 +11,13 @@ import {Sheet} from './Adaptive';
 
 type Item = {id: number; name: string; archived?: boolean};
 export function AccountPicker({
+  kind = 'account',
   accounts,
   selected,
   choose,
   all,
 }: {
+  kind?: 'account' | 'category';
   accounts: Item[];
   selected?: number;
   choose: (id?: number) => void;
@@ -58,7 +60,7 @@ export function AccountPicker({
     <>
       <Pressable
         accessibilityRole="combobox"
-        accessibilityLabel="Select account"
+        accessibilityLabel={'Select ' + kind}
         accessibilityValue={{text: caption}}
         accessibilityState={{expanded: open}}
         onPress={() => show(true)}
@@ -79,8 +81,12 @@ export function AccountPicker({
             <View style={s.menu}>
               <View style={s.head}>
                 <TextInput
-                  accessibilityLabel="Search accounts"
-                  placeholder="Search accounts"
+                  accessibilityLabel={
+                    'Search ' + (kind === 'account' ? 'accounts' : 'categories')
+                  }
+                  placeholder={
+                    kind === 'account' ? 'Search accounts' : 'Search categories'
+                  }
                   placeholderTextColor="#52665A"
                   value={query}
                   onChangeText={search}
@@ -106,9 +112,7 @@ export function AccountPicker({
                 keyExtractor={item => String(item.id)}
                 renderItem={({item}) => option(item)}
                 ListHeaderComponent={query.trim() ? null : option()}
-                ListEmptyComponent={
-                  <Text style={s.empty}>No matching accounts</Text>
-                }
+                ListEmptyComponent={<Text style={s.empty}>No matches</Text>}
               />
             </View>
           </View>

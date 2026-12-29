@@ -9,9 +9,11 @@
     "test": "jest"
   },
   "dependencies": {
+    "image-size": "file:tools/metro-image-size",
+    "papaparse": "^5.7.2",
     "react": "19.0.0",
     "react-native": "0.78.3",
-    "image-size": "file:tools/metro-image-size"
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
@@ -25,6 +27,7 @@
     "@react-native/metro-config": "0.78.3",
     "@react-native/typescript-config": "0.78.3",
     "@types/jest": "^29.5.13",
+    "@types/papaparse": "^5.5.3",
     "@types/react": "^19.0.0",
     "@types/react-test-renderer": "^19.0.0",
     "eslint": "^8.19.0",

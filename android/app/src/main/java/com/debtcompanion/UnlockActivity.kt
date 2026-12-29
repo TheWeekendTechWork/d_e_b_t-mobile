@@ -67,7 +67,8 @@ class UnlockActivity : Activity() {
         if (isFinishing || isDestroyed || !pending) return
         pending = false
         grant.set(true)
-        startActivity(Intent(this, MainActivity::class.java))
+        if(callingActivity==android.content.ComponentName(this, MainActivity::class.java)) setResult(RESULT_OK)
+        else startActivity(Intent(this, MainActivity::class.java))
         finish()
     }
 

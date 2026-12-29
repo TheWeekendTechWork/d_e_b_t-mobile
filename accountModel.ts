@@ -11,6 +11,7 @@ export type Bank = {
   baselineAt: string;
   balance: number;
   activity: Row[];
+  templates?: [number, string, number, string, string, string, string?][];
   scheduled: {date: string; amount: number}[];
 };
 export type Audit = {id: number; account: number; created: string} & (
@@ -35,6 +36,8 @@ export type Audit = {id: number; account: number; created: string} & (
 export type Workspace = {
   catalog?: [number, string, string][];
   today: string;
+  manage?: boolean;
+  version?: number;
   accounts: Bank[];
   events?: Audit[];
 };
