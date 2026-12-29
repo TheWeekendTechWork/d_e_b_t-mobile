@@ -23,6 +23,7 @@ class MainActivity : ReactActivity() {
         }
         unlocked = true
         loadApp("DebtCompanion")
+        fitLedgerWindow()
     }
 
     override fun onStop() {

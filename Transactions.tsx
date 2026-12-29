@@ -1,3 +1,4 @@
+import {FitText, Reveal, useLayout} from './Adaptive';
 import React, {useMemo, useState} from 'react';
 import {View, Text, TextInput, Pressable, StyleSheet} from 'react-native';
 import type {Workspace} from './accountModel';
@@ -49,6 +50,7 @@ const limit = (v: string, fallback: number) =>
   !v.trim() ? fallback : /^0+(\.00?)?$/.test(v.trim()) ? 0 : parseLimit(v);
 const pageSize = 25;
 export function Transactions({data, top}: {data: Workspace; top: () => void}) {
+  const {compact, columns} = useLayout();
   const [f, set] = useState(defaults);
   const [more, toggle] = useState(false);
   const [page, go] = useState(0);
@@ -223,13 +225,21 @@ export function Transactions({data, top}: {data: Workspace; top: () => void}) {
       {action('Next ›', () => move(current + 1), current === last)}
     </View>
   );
+  const filters = action(more ? 'Hide filters' : 'Filters', () =>
+    toggle(!more),
+  );
   return (
     <>
-      <View style={s.row}>
-        {choices('mode', ['Ledger', 'Grouped'])}
-        {action(more ? 'Hide filters' : 'Filters', () => toggle(!more))}
+      <View style={columns && s.toolbar}>
+        <View style={[s.modes, columns && s.tools]}>
+          {choices('mode', ['Ledger', 'Grouped'])}
+          {!compact && filters}
+        </View>
+        <View style={[s.modes, columns && s.flex]}>
+          <View style={s.flex}>{field('search', 'Search transactions')}</View>
+          {compact && filters}
+        </View>
       </View>
-      <View style={s.row}>{field('search', 'Search transactions')}</View>
       {choices('type', quick)}
       {more && (
         <View style={s.card}>
@@ -260,8 +270,8 @@ export function Transactions({data, top}: {data: Workspace; top: () => void}) {
           {choices('sort', sorts)}
         </View>
       )}
-      <View style={s.row}>
-        <Text style={s.meta}>
+      <View style={s.modes}>
+        <Text style={[s.meta, s.flex]}>
           {items.length} {items.length === 1 ? 'transaction' : 'transactions'} ·{' '}
           {f.period}
         </Text>
@@ -281,57 +291,63 @@ export function Transactions({data, top}: {data: Workspace; top: () => void}) {
         <>
           <View style={s.hero}>
             <Text style={s.light}>Net movement · All matching entries</Text>
-            <Text style={s.total}>{rupees(incoming - outgoing)}</Text>
+            <FitText style={s.total}>{rupees(incoming - outgoing)}</FitText>
             <Text style={s.light}>
               In {rupees(incoming)} · Out {rupees(outgoing)}
             </Text>
           </View>
           {pager}
-          {visible.map((t, i) => (
-            <React.Fragment key={t.id}>
-              {f.mode === 'Grouped' &&
-                visible[i - 1]?.account !== t.account && (
-                  <Text style={s.group}>{t.account}</Text>
-                )}
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={'Transaction ' + t.id + ' ' + t.description}
-                accessibilityState={{expanded: detail === t.id}}
-                onPress={() => expand(detail === t.id ? undefined : t.id)}
-                style={s.card}>
-                <View style={s.row}>
-                  <Text
-                    style={[s.bold, s.flex]}
-                    numberOfLines={detail === t.id ? undefined : 2}>
-                    {t.description}
+          <Reveal key={f.mode + current}>
+            {visible.map((t, i) => (
+              <React.Fragment key={t.id}>
+                {f.mode === 'Grouped' &&
+                  visible[i - 1]?.account !== t.account && (
+                    <Text style={s.group}>{t.account}</Text>
+                  )}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    'Transaction ' + t.id + ' ' + t.description
+                  }
+                  accessibilityState={{expanded: detail === t.id}}
+                  onPress={() => expand(detail === t.id ? undefined : t.id)}
+                  style={s.card}>
+                  <View style={compact ? s.stack : s.row}>
+                    <Text
+                      style={[s.bold, !compact && s.flex]}
+                      numberOfLines={detail === t.id ? undefined : 2}>
+                      {t.description}
+                    </Text>
+                    <Text style={t.amount < 0 ? s.red : s.bold}>
+                      {t.amount > 0 ? '+' : ''}
+                      {rupees(t.amount)}
+                    </Text>
+                  </View>
+                  <Text style={s.meta}>
+                    {t.date} · {t.category}
+                    {t.repeat ? ' · Recurring' : ''}
                   </Text>
-                  <Text style={t.amount < 0 ? s.red : s.bold}>
-                    {t.amount > 0 ? '+' : ''}
-                    {rupees(t.amount)}
-                  </Text>
-                </View>
-                <Text style={s.meta}>
-                  {t.date} · {t.category}
-                  {t.repeat ? ' · Recurring' : ''}
-                </Text>
-                {f.mode === 'Ledger' && <Text style={s.meta}>{t.account}</Text>}
-                {detail === t.id && (
-                  <>
-                    <Text style={s.bold}>
-                      {t.amount > 0 ? 'Credit' : 'Debit'} · {t.kind}
-                    </Text>
-                    <Text style={s.meta}>
-                      {t.historical ? 'Historical' : 'Balance affecting'} ·{' '}
-                      {t.repeat ? 'Recurring' : 'Non-recurring'}
-                    </Text>
-                    <Text style={s.meta}>
-                      #{t.id} · {t.at.replace('T', ' ')}
-                    </Text>
-                  </>
-                )}
-              </Pressable>
-            </React.Fragment>
-          ))}
+                  {f.mode === 'Ledger' && (
+                    <Text style={s.meta}>{t.account}</Text>
+                  )}
+                  {detail === t.id && (
+                    <>
+                      <Text style={s.bold}>
+                        {t.amount > 0 ? 'Credit' : 'Debit'} · {t.kind}
+                      </Text>
+                      <Text style={s.meta}>
+                        {t.historical ? 'Historical' : 'Balance affecting'} ·{' '}
+                        {t.repeat ? 'Recurring' : 'Non-recurring'}
+                      </Text>
+                      <Text style={s.meta}>
+                        #{t.id} · {t.at.replace('T', ' ')}
+                      </Text>
+                    </>
+                  )}
+                </Pressable>
+              </React.Fragment>
+            ))}
+          </Reveal>
           {pager}
         </>
       )}
@@ -339,7 +355,16 @@ export function Transactions({data, top}: {data: Workspace; top: () => void}) {
   );
 }
 const s = StyleSheet.create({
+  tools: {width: '49%'},
+  toolbar: {flexDirection: 'row', alignItems: 'center', gap: 18},
+  modes: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  stack: {gap: 4},
   row: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -347,7 +372,8 @@ const s = StyleSheet.create({
   },
   flex: {flex: 1},
   input: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 140,
     backgroundColor: 'white',
     color: '#173A27',
     borderRadius: 12,

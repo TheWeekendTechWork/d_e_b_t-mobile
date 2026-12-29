@@ -1,3 +1,4 @@
+import {FitText, useLayout} from './Adaptive';
 import React from 'react';
 import {TextInput, Pressable, StyleSheet, Text, View} from 'react-native';
 import {accountCardColor} from './accountCardColor';
@@ -201,6 +202,7 @@ export function Dashboard({
     () => (selected ? [selected] : data.accounts),
     [selected, data.accounts],
   );
+  const {columns} = useLayout();
   const {start, end, invalid} = range(period, data.today, from, to);
   const stats = React.useMemo(
     () => (full && !invalid ? report(scoped, start, end, data.today) : null),
@@ -264,91 +266,86 @@ export function Dashboard({
       {filters}
       {stats && (
         <Text style={s.meta}>
-          {start || 'All activity'} – {end} · Balance and upcoming dates stay
-          current
+          {start || 'All activity'} – {end} · Current balance
         </Text>
       )}
-      <View style={s.hero}>
-        <View style={s.row}>
-          <Text style={s.muted}>Total balance</Text>
-          <Text style={s.muted}>
-            {day(data.today)} {data.today.slice(0, 4)}
-          </Text>
-        </View>
-        <Text style={s.total} adjustsFontSizeToFit numberOfLines={1}>
-          {amount(balance)}
-        </Text>
-        <View style={s.row}>
-          <Text style={s.muted}>{stats ? period : 'This month'}</Text>
-          <Text style={s.muted}>
-            {entries} {entries === 1 ? 'transaction' : 'transactions'}
-          </Text>
-        </View>
-        <View style={s.track}>
-          {total > 0 && (
-            <>
-              <View style={[s.inBar, {flex: incoming / total}]} />
-              <View style={[s.outBar, {flex: outgoing / total}]} />
-            </>
-          )}
-        </View>
-        <View style={s.row}>
-          {[incoming, outgoing].map((value, i) => (
-            <View key={i} style={s.half}>
-              <Text style={i ? s.peach : s.mint}>
-                {i ? '↗  Money out' : '↙  Money in'}
-              </Text>
-              <Text style={s.value} adjustsFontSizeToFit numberOfLines={1}>
-                {amount(value)}
-              </Text>
-            </View>
-          ))}
-        </View>
-        {stats && (
-          <View style={s.net}>
-            {stats.metrics.slice(1).map(m => (
-              <View key={m.kind} style={s.half}>
-                <Text style={s.muted}>{m.kind}</Text>
-                <Text style={s.value} adjustsFontSizeToFit numberOfLines={1}>
-                  {amount(m.total)}
+      <View style={columns && s.split}>
+        <View style={[s.hero, columns && s.column]}>
+          <View style={s.row}>
+            <Text style={s.muted}>Total balance</Text>
+            <Text style={s.muted}>
+              {day(data.today)} {data.today.slice(0, 4)}
+            </Text>
+          </View>
+          <FitText style={s.total}>{amount(balance)}</FitText>
+          <View style={s.row}>
+            <Text style={s.muted}>{stats ? period : 'This month'}</Text>
+            <Text style={s.muted}>
+              {entries} {entries === 1 ? 'transaction' : 'transactions'}
+            </Text>
+          </View>
+          <View style={s.track}>
+            {total > 0 && (
+              <>
+                <View style={[s.inBar, {flex: incoming / total}]} />
+                <View style={[s.outBar, {flex: outgoing / total}]} />
+              </>
+            )}
+          </View>
+          <View style={s.row}>
+            {[incoming, outgoing].map((value, i) => (
+              <View key={i} style={s.half}>
+                <Text style={i ? s.peach : s.mint}>
+                  {i ? '↗  Money out' : '↙  Money in'}
                 </Text>
+                <FitText style={s.value}>{amount(value)}</FitText>
               </View>
             ))}
           </View>
-        )}
-        <View style={s.net}>
-          <Text style={s.muted}>Net cash flow</Text>
-          <Text style={s.white}>
-            {net > 0 ? '+' : ''}
-            {amount(net)}
-          </Text>
+          {stats && (
+            <View style={s.net}>
+              {stats.metrics.slice(1).map(m => (
+                <View key={m.kind} style={s.half}>
+                  <Text style={s.muted}>{m.kind}</Text>
+                  <FitText style={s.value}>{amount(m.total)}</FitText>
+                </View>
+              ))}
+            </View>
+          )}
+          <View style={s.net}>
+            <Text style={s.muted}>Net cash flow</Text>
+            <Text style={s.white}>
+              {net > 0 ? '+' : ''}
+              {amount(net)}
+            </Text>
+          </View>
         </View>
-      </View>
-      <View style={s.block}>
-        <Text style={s.heading}>Accounts</Text>
-        {(stats?.scoped ?? scoped).map(a => (
-          <Pressable
-            key={a.id}
-            accessibilityRole="button"
-            onPress={() => open(a.id)}
-            style={[
-              s.line,
-              s.account,
-              {backgroundColor: accountCardColor(String(a.id))},
-            ]}>
-            <View style={s.badge}>
-              <Text style={s.green}>{a.name.charAt(0).toUpperCase()}</Text>
-            </View>
-            <View style={s.details}>
-              <Text style={s.label}>{a.name}</Text>
-              <Text style={s.meta}>
-                In {amount(a.incoming)}
-                {'\n'}Out {amount(a.outgoing)}
-              </Text>
-            </View>
-            <Text style={s.label}>{amount(a.balance)} ›</Text>
-          </Pressable>
-        ))}
+        <View style={[s.block, columns && s.side]}>
+          <Text style={s.heading}>Accounts</Text>
+          {(stats?.scoped ?? scoped).map(a => (
+            <Pressable
+              key={a.id}
+              accessibilityRole="button"
+              onPress={() => open(a.id)}
+              style={[
+                s.line,
+                s.account,
+                {backgroundColor: accountCardColor(String(a.id))},
+              ]}>
+              <View style={s.badge}>
+                <Text style={s.green}>{a.name.charAt(0).toUpperCase()}</Text>
+              </View>
+              <View style={s.details}>
+                <Text style={s.label}>{a.name}</Text>
+                <Text style={s.meta}>
+                  In {amount(a.incoming)}
+                  {'\n'}Out {amount(a.outgoing)}
+                </Text>
+              </View>
+              <Text style={s.label}>{amount(a.balance)} ›</Text>
+            </Pressable>
+          ))}
+        </View>
       </View>
       {stats && <Insights stats={stats} end={end} net={futureIn - futureOut} />}
       <Activity
@@ -379,10 +376,14 @@ export function Dashboard({
 
 const row = {
   flexDirection: 'row',
+  flexWrap: 'wrap',
   alignItems: 'center',
   justifyContent: 'space-between',
 } as const;
 const s = StyleSheet.create({
+  split: {flexDirection: 'row', gap: 14, alignItems: 'flex-start'},
+  column: {flex: 1},
+  side: {flex: 1, marginTop: 0},
   row,
   input: {
     width: '48%',
@@ -400,7 +401,7 @@ const s = StyleSheet.create({
     fontWeight: '700',
     color: 'white',
     marginTop: 6,
-    marginBottom: 26,
+    marginBottom: 16,
   },
   track: {
     height: 7,
@@ -446,7 +447,7 @@ const s = StyleSheet.create({
     borderTopWidth: 1,
     paddingVertical: 13,
   },
-  details: {flex: 1, marginRight: 8},
+  details: {flexGrow: 1, flexBasis: 100, marginRight: 8},
   green: {color: '#146B32', fontWeight: '600'},
   badge: {
     width: 34,
