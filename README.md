@@ -77,12 +77,19 @@ account. Confirm transfers, save checks and manage accounts on desktop.
 The compact USB fallback and older cached snapshots retain the switcher
 and latest 20 transactions. Refresh over Turso for the full Accounts page.
 
+## Transactions
+
+Ledger shows the entire cloud history, including archived accounts, in pages
+of 25. Grouped orders the matching rows by account. Tap a row for details.
+Totals cover every matching row across pages. Search and filters run locally
+on the current or cached snapshot. USB previews lack full transaction history.
+Editing, imports and exports remain on desktop.
+
 ## VisualAction
 
 Select an account or use All accounts (including archived accounts) and
 choose a date range. The default covers 30 days. Tap any of the five visible
-section tabs. Android Back returns home. Transactions in the dock remains
-a placeholder. VisualAction uses the full Turso snapshot, including cached
+section tabs. Android Back returns home. VisualAction uses the full Turso snapshot, including cached
 data when offline. The smaller USB view lacks the required history.
 
 - Cash flow shows credit and debit bars, cumulative net movement, the largest
