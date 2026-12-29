@@ -22,6 +22,7 @@ type CloudData = {
   today: string;
   updated: number;
   stale?: boolean;
+  manage?: boolean;
 };
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 function advance(d: Date, frequency: string) {
@@ -84,6 +85,8 @@ export function convert(data: CloudData, details: boolean): Ledger | Snapshot {
       ? {
           today: data.today,
           events: data.events,
+          manage: !!data.manage,
+          version: data.updated,
           catalog: accounts.find(a => a.catalog)?.catalog,
           accounts: accounts.map(a => ({
             id: a.id,
@@ -94,6 +97,7 @@ export function convert(data: CloudData, details: boolean): Ledger | Snapshot {
             baselineAt: a.baselineAt!,
             balance: a.balance,
             activity: a.activity!,
+            templates: a.templates,
             scheduled: schedules(a, data.today, 90).flatMap(t =>
               t.dates.map(date => ({date, amount: t.amount})),
             ),

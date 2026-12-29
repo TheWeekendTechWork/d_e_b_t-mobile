@@ -14,8 +14,8 @@ import {
 
 export function layoutFor(width: number, height: number, fontScale: number) {
   const rail =
-    (width >= 720 && height >= 250) ||
-    (width >= 520 && height >= 250 && height < 450);
+    (width >= 720 && height >= 285) ||
+    (width >= 520 && height >= 285 && height < 450);
   const available = width - (rail ? 112 : 0);
   const compact =
     available < 360 || height < 450 || available / fontScale < 330;

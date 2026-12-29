@@ -1,3 +1,4 @@
+import {Manage} from './Manage';
 import {
   FitText,
   Loading,
@@ -41,7 +42,7 @@ const Transactions = React.memo(TransactionsView);
 
 export default function App() {
   const [selected, select] = useState<
-    number | 'VisualAction' | 'Transactions'
+    number | 'VisualAction' | 'Transactions' | 'Manage'
   >();
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -65,8 +66,8 @@ function Screen({
   initial: requested,
   navigate,
 }: {
-  initial?: number | 'VisualAction' | 'Transactions';
-  navigate: (id?: number | 'VisualAction' | 'Transactions') => void;
+  initial?: number | 'VisualAction' | 'Transactions' | 'Manage';
+  navigate: (id?: number | 'VisualAction' | 'Transactions' | 'Manage') => void;
 }) {
   const {shown: initial, opacity} = usePage(requested);
   const report = typeof initial === 'string';
@@ -275,6 +276,8 @@ function Screen({
                 {sync.updated
                   ? (sync.stale
                       ? 'Refresh failed · Saved '
+                      : initial === 'Manage' && ledger?.workspace?.manage
+                      ? 'Inserts enabled · Updated '
                       : 'Read only · Updated ') +
                     new Date(sync.updated).toLocaleString()
                   : 'USB · Read only'}
@@ -301,7 +304,14 @@ function Screen({
               {ledger &&
                 report &&
                 (ledger.workspace ? (
-                  initial === 'Transactions' ? (
+                  initial === 'Manage' ? (
+                    <Manage
+                      data={ledger.workspace}
+                      refresh={refresh}
+                      loading={loading || failed || !!sync?.stale}
+                      top={scrollToTop}
+                    />
+                  ) : initial === 'Transactions' ? (
                     <Transactions data={ledger.workspace} top={scrollToTop} />
                   ) : (
                     <VisualAction data={ledger.workspace} />
@@ -392,7 +402,13 @@ function Screen({
           );
         }}
       />
-      {panel && <InfoPanel reminder={reminder} close={() => setPanel(false)} />}
+      {panel && (
+        <InfoPanel
+          manage={views?.ledger?.workspace?.manage}
+          reminder={reminder}
+          close={() => setPanel(false)}
+        />
+      )}
     </View>
   );
 }

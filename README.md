@@ -4,8 +4,7 @@ The cloud dashboard defaults to six months and supports account filters,
 preset periods and custom dates. Explore balance history, cash flow,
 income, spending, investments, category comparisons and transaction
 details. Account balances and the 30-day forecast stay current when
-changing periods. Browser-local budget limits and write actions stay on
-desktop. The optional USB bridge offers a smaller month-to-date view.
+changing periods. Mobile budget limits are private to the phone. The optional USB bridge offers a smaller month-to-date view.
 
 The encrypted cloud snapshot includes active and archived accounts' transaction
 dates, descriptions, category information and amounts for local filtering
@@ -47,7 +46,7 @@ Reopen the app and confirm the Updated timestamp before disconnecting.
 Provisioning creates a database-wide read-only token valid for 90 days.
 Repeat setup before expiry. The token passes through the authorized ADB
 shell on stdin. The APK and JavaScript contain no token. The native client
-uses HTTPS and fixed read queries with the phone's local calendar date.
+uses HTTPS and fixed queries with the phone's local calendar date.
 The credential and last successful snapshot are encrypted using an Android
 Keystore key. Anyone with access to the unlocked app can view the cached
 data even after token expiry. Clear app storage to remove it and return
@@ -77,13 +76,38 @@ account. Confirm transfers, save checks and manage accounts on desktop.
 The compact USB fallback and older cached snapshots retain the switcher
 and latest 20 transactions. Refresh over Turso for the full Accounts page.
 
+## Manage
+
+For standalone inserts, run `python3 provision.py --manage` with one trusted
+phone connected. Repeat with the same flag on renewal. This requests 90 days
+of `all:data_read`, `transactions:data_add` and `account_events:data_add`.
+Default provisioning is still read-only. Existing tokens remain valid until
+expiry or revocation. Check Me? for the active mode.
+
+Select an active account and choose New transaction, Recurring, Bulk insert
+or Import file. Record an existing recurring payment or set up a new one.
+CSV, XLS, XLSX and text-based PDF files are parsed locally. Use the first
+worksheet, up to 8 MB, 2,000 rows, 100 columns and 100 PDF pages. Scans
+need conversion to a text format first. Unlock again after the document picker.
+Verify the proposed headings and amounts, especially dates and debit direction.
+Unmapped fields are ignored. Saved layouts contain column positions only.
+Map unknown categories to existing active categories or create them on desktop.
+Review duplicate rows, balance differences, historical entries and projected
+balances. The reviewed CSV contains financial data and is saved unencrypted
+at your chosen destination. Drafts are not saved when leaving Manage.
+
+Only Confirm and save submits rows. If confirmation is lost, refresh the
+ledger and check Transactions before retrying. Duplicates default to skipped.
+On older databases without account_events, imports save transactions without
+an event until desktop creates that table. Manage cannot change the schema.
+
 ## Transactions
 
 Ledger shows the entire cloud history, including archived accounts, in pages
 of 25. Grouped orders the matching rows by account. Tap a row for details.
 Totals cover every matching row across pages. Search and filters run locally
 on the current or cached snapshot. USB previews lack full transaction history.
-Editing, imports and exports remain on desktop.
+Use Manage to add entries, import statements and export reviewed rows. Editing existing transactions stays on desktop.
 
 ## VisualAction
 

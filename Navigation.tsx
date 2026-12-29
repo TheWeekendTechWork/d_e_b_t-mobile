@@ -2,7 +2,13 @@ import {FitText, Sheet, useLayout} from './Adaptive';
 import React from 'react';
 import {ScrollView, Pressable, StyleSheet, Text, View} from 'react-native';
 
-const tabs = ['Dashboard', 'Accounts', 'VisualAction', 'Transactions'] as const;
+const tabs = [
+  'Dashboard',
+  'Accounts',
+  'VisualAction',
+  'Transactions',
+  'Manage',
+] as const;
 type Tab = (typeof tabs)[number];
 
 function Icon({tab, active}: {tab: Tab; active: boolean}) {
@@ -31,6 +37,9 @@ function Icon({tab, active}: {tab: Tab; active: boolean}) {
       </View>
     );
   }
+  if (tab === 'Manage') {
+    return <Text style={[s.arrows, active && s.white]}>＋</Text>;
+  }
   return <Text style={[s.arrows, active && s.white]}>⇄</Text>;
 }
 
@@ -41,7 +50,7 @@ export function Dock({
   active: Tab;
   onSelect: (name: Tab) => void;
 }) {
-  const {rail, short, compact} = useLayout();
+  const {available, rail, short, compact} = useLayout();
   return (
     <View style={[s.dock, rail && s.rail, !rail && compact && s.tight]}>
       {tabs.map(tab => {
@@ -65,12 +74,13 @@ export function Dock({
               </View>
             )}
             <FitText style={[s.label, home && s.white]}>
-              {compact && !rail
+              {!rail && (compact || available < 385)
                 ? {
                     Dashboard: 'Home',
                     Accounts: 'Accounts',
                     VisualAction: 'Visuals',
                     Transactions: 'Ledger',
+                    Manage: 'Manage',
                   }[tab]
                 : tab}
             </FitText>
@@ -82,10 +92,12 @@ export function Dock({
 }
 
 export function InfoPanel({
+  manage,
   reminder,
 
   close,
 }: {
+  manage?: boolean;
   reminder: {deadline: number; message: string} | null;
 
   close: () => void;
@@ -105,7 +117,10 @@ export function InfoPanel({
 
             <Text style={s.copy}>Made in partnership with AI 🤖</Text>
             <Text style={s.copy}>Inception: 29 December 2026</Text>
-            <Text style={s.guide}>Read-only access · 90 days</Text>
+            <Text style={s.guide}>
+              {manage ? 'Manage · Inserts enabled' : 'Read-only access'} · 90
+              days
+            </Text>
             {reminder ? (
               <Text style={s.copy}>
                 {reminder.message} ·{' '}
@@ -124,9 +139,8 @@ export function InfoPanel({
               turso auth login if needed. Run these commands on your Mac.
             </Text>
             <Text selectable style={s.code}>
-              {
-                'cd ~/Desktop/personal_works/d_e_b_t-mobile\npython3 provision.py'
-              }
+              {'cd ~/Desktop/personal_works/d_e_b_t-mobile\npython3 provision.py' +
+                (manage ? ' --manage' : '')}
             </Text>
             <Text style={s.copy}>
               3. Wait a few seconds, tap Refresh, then reopen Me? and check the
