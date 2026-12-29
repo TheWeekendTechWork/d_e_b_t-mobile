@@ -1,3 +1,4 @@
+import {AccountPicker} from './AccountPicker';
 import {FitText, useLayout} from './Adaptive';
 import React from 'react';
 import {TextInput, Pressable, StyleSheet, Text, View} from 'react-native';
@@ -219,13 +220,14 @@ export function Dashboard({
     summarize(stats?.scoped ?? scoped);
   const futureIn = upcoming.reduce((n, t) => n + Math.max(t.amount, 0), 0);
   const futureOut = upcoming.reduce((n, t) => n + Math.max(-t.amount, 0), 0);
-  const options = ['All active accounts', ...data.accounts.map(a => a.name)];
+
   const filters = (
     <>
-      <Choices
-        values={options}
-        selected={selected?.name ?? options[0]}
-        choose={v => setAccount(data.accounts[options.indexOf(v) - 1]?.id)}
+      <AccountPicker
+        accounts={data.accounts}
+        selected={account}
+        all="All active accounts"
+        choose={setAccount}
       />
       {full && (
         <>

@@ -2,6 +2,7 @@ import React, {useEffect, useState, useRef, useContext} from 'react';
 import {
   AccessibilityInfo,
   Animated,
+  Easing,
   StyleSheet,
   Text,
   TextProps,
@@ -101,6 +102,35 @@ export function Sheet(props: ModalProps) {
     <Modal {...props} animationType={reduce ? 'none' : props.animationType} />
   );
 }
+// Keep the previous page visible during the exit. A second tab tap cancels
+// the first destination before any expensive new screen is mounted.
+export function usePage<T>(requested: T) {
+  const reduced = useContext(Reduce);
+  const [shown, show] = useState(requested);
+  const opacity = useRef(new Animated.Value(1)).current;
+  React.useLayoutEffect(() => {
+    if (reduced || requested === shown) {
+      opacity.setValue(1);
+      if (requested !== shown) {
+        show(() => requested);
+      }
+      return;
+    }
+    const exit = Animated.timing(opacity, {
+      toValue: 0,
+      duration: 120,
+      easing: Easing.in(Easing.quad),
+      useNativeDriver: true,
+    });
+    exit.start(({finished}) => {
+      if (finished) {
+        show(() => requested);
+      }
+    });
+    return () => exit.stop();
+  }, [requested, shown, reduced, opacity]);
+  return {shown, opacity};
+}
 export function Reveal({children}: React.PropsWithChildren) {
   const reduce = useContext(Reduce);
   const progress = useRef(new Animated.Value(reduce ? 1 : 0)).current;
@@ -111,7 +141,8 @@ export function Reveal({children}: React.PropsWithChildren) {
     }
     const animation = Animated.timing(progress, {
       toValue: 1,
-      duration: 195,
+      duration: 340,
+      easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     });
     animation.start();
@@ -125,7 +156,7 @@ export function Reveal({children}: React.PropsWithChildren) {
           {
             translateY: progress.interpolate({
               inputRange: [0, 1],
-              outputRange: [9, 0],
+              outputRange: [16, 0],
             }),
           },
         ],

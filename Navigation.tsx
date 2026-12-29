@@ -31,7 +31,7 @@ function Icon({tab, active}: {tab: Tab; active: boolean}) {
       </View>
     );
   }
-  return <Text style={s.arrows}>⇄</Text>;
+  return <Text style={[s.arrows, active && s.white]}>⇄</Text>;
 }
 
 export function Dock({

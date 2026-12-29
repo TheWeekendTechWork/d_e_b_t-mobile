@@ -142,6 +142,14 @@ unauthenticated desktop API on loopback and avoid forwarding it directly.
 From the mobile repository root run `npm run lint`, `npx tsc --noEmit` and
 `npm test -- --runInBand --watchman=false`.
 
+## Account selection and refresh
+
+Use the account dropdown on Dashboard or VisualAction to search by name
+or account ID. Dashboard includes active accounts. VisualAction also lists
+archived accounts. Choose the first option with an empty search to reset.
+All menus share the unlocked cloud snapshot until a manual, foreground or
+six-hour refresh. The USB bridge still loads its separate endpoints.
+
 ## Adaptive navigation
 
 The app measures the available window after system bars and keyboard insets.

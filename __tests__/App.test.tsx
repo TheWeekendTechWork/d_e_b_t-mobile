@@ -1,6 +1,8 @@
 import React from 'react';
 import {
   AppState,
+  AccessibilityInfo,
+  StyleSheet,
   NativeModules,
   Pressable,
   RefreshControl,
@@ -25,9 +27,13 @@ const labels = () =>
 const buttons = () =>
   app.root.findAllByType(Pressable).filter(b => !b.props.accessibilityLabel);
 beforeEach(() => {
+  jest
+    .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
+    .mockResolvedValue(true);
   global.fetch = request;
 });
 afterEach(() => {
+  jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(false);
   global.fetch = original;
   request.mockReset();
   act(() => app.unmount());
@@ -395,4 +401,100 @@ test('shows a loading placeholder until the dashboard is available', async () =>
   });
   expect(labels()).not.toContain('Loading Dashboard');
   expect(labels()).toContain('Total balance');
+});
+
+test('account pickers search by ID, keep archived accounts out of Dashboard and reuse the snapshot', async () => {
+  const base = {
+    ...account,
+    baseline: 0,
+    baselineAt: '2026-01-01',
+    templates: [],
+    booked: [],
+    history: [],
+    activity: [],
+  };
+  const read = jest.fn().mockResolvedValue(
+    JSON.stringify({
+      today: '2026-12-29',
+      updated: Date.now(),
+      accounts: [
+        base,
+        {...base, id: 2, balance: 77700},
+        {...base, id: 3, archived: true, name: 'Old bank'},
+      ],
+    }),
+  );
+  NativeModules.DebtCloud = {snapshot: read};
+  try {
+    await act(async () => {
+      app = create(<App />);
+    });
+    const find = (accessibilityLabel: string) =>
+      app.root.findByProps({accessibilityLabel});
+    const tap = async (label: string) => {
+      await act(async () => {
+        find(label).props.onPress();
+      });
+    };
+    await tap('Select account');
+    expect(labels()).not.toContain('Old bank');
+    await act(async () => {
+      find('Search accounts').props.onChangeText('#2');
+    });
+    expect(labels()).not.toContain('Wallet · #1');
+    await tap('Wallet · #2');
+    expect(labels()).toContain('777.00');
+    expect(labels()).not.toContain('123.45');
+    await tap('Select account');
+    await tap('All active accounts');
+    expect(labels()).toContain('123.45');
+    await tap('VisualAction');
+    await tap('Select account');
+    await tap('Old bank (archived) · #3');
+    expect(labels()).toContain('Archived account');
+    await tap('Transactions');
+    const arrow = app.root
+      .findAllByType(Text)
+      .find(t => t.props.children === '⇄')!;
+    expect(StyleSheet.flatten(arrow.props.style).color).toBe('#FFFFFF');
+    await tap('Dashboard');
+    expect(read).toHaveBeenCalledTimes(1);
+    await tap('Refresh');
+    expect(read).toHaveBeenCalledTimes(2);
+  } finally {
+    delete NativeModules.DebtCloud;
+  }
+});
+
+test('with motion enabled the last tab wins during a transition', async () => {
+  jest.useFakeTimers({
+    doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'],
+  });
+  jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(false);
+  NativeModules.DebtCloud = {
+    snapshot: async () =>
+      JSON.stringify({updated: Date.now(), today: '2026-12-29', accounts: []}),
+  };
+  try {
+    await act(async () => {
+      app = create(<App />);
+    });
+    const tap = (accessibilityLabel: string) =>
+      act(() => {
+        app.root.findByProps({accessibilityLabel}).props.onPress();
+      });
+    tap('VisualAction');
+    act(() => {
+      jest.advanceTimersByTime(40);
+    });
+    tap('Transactions');
+    act(() => {
+      jest.advanceTimersByTime(800);
+    });
+    expect(labels()).toContain('Grouped');
+    expect(labels()).not.toContain('Budgets');
+  } finally {
+    delete NativeModules.DebtCloud;
+    jest.useRealTimers();
+  }
 });
