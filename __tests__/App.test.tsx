@@ -229,12 +229,6 @@ test('dock and developer panels keep the dashboard loaded', async () => {
     act(async () => {
       app.root.findByProps({accessibilityLabel}).props.onPress();
     });
-  for (const name of ['Transactions']) {
-    await tap(name);
-    expect(labels()).toContain('Coming soon');
-    expect(labels()).toContain('123.45');
-    await tap('Close');
-  }
   await tap('Me?');
   expect(labels()).toContain('Jairam@JAVV a.k.a JRM');
   expect(labels()).toContain('29 December 2026');
@@ -288,6 +282,97 @@ test('cloud drill-down and expiring token guide are read only', async () => {
     await tap('7D');
     await tap('View Expenditure');
     expect(labels()).toContain('2026-12-29 · Wallet · Coffee');
+    expect(request).not.toHaveBeenCalled();
+  } finally {
+    delete NativeModules.DebtCloud;
+  }
+});
+
+test('Transactions pages the full snapshot and filters archived recurring entries', async () => {
+  const base = {
+    ...account,
+    baseline: 0,
+    baselineAt: '2026-12-01',
+    templates: [],
+    booked: [],
+    history: [],
+  };
+  const data = {
+    today: '2026-12-29',
+    updated: Date.now(),
+    accounts: [
+      {
+        ...base,
+        activity: Array.from({length: 25}, (_, i) => [
+          i + 1,
+          '2026-12-20',
+          '2026-12-20',
+          'Coffee ' + i,
+          -100,
+          1,
+          'Food',
+          'Expenditure',
+          0,
+        ]),
+      },
+      {
+        ...base,
+        id: 2,
+        name: 'Savings',
+        archived: true,
+        activity: [
+          [
+            26,
+            '2026-11-15',
+            '2026-11-15',
+            'Payroll',
+            5000,
+            2,
+            'Salary',
+            'Income',
+            1,
+          ],
+        ],
+      },
+    ],
+  };
+  NativeModules.DebtCloud = {
+    snapshot: async () => JSON.stringify(data),
+    expiry: async () => null,
+  };
+  try {
+    await act(async () => {
+      app = create(<App />);
+    });
+    const tap = async (accessibilityLabel: string) => {
+      await act(async () => {
+        app.root.findAllByProps({accessibilityLabel})[0].props.onPress();
+      });
+    };
+    await tap('Transactions');
+    expect(labels()).toContain('26 transactions');
+    expect(labels()).toContain('₹50.00');
+    expect(labels()).not.toContain('Payroll');
+    await tap('Next ›');
+    expect(labels()).toContain('Savings (archived)');
+    await tap('Transaction 26 Payroll');
+    expect(labels()).toContain('Historical');
+    await tap('Grouped');
+    await tap('Recurring');
+    expect(labels()).toContain('1 transaction ·');
+    await tap('Filters');
+    await tap('This month');
+    expect(labels()).toContain('No transactions found');
+    await tap('Last month');
+    expect(labels()).toContain('Payroll');
+    await tap('Reset');
+    await act(async () => {
+      app.root
+        .findByProps({accessibilityLabel: 'Search transactions'})
+        .props.onChangeText('payroll');
+    });
+    expect(labels()).toContain('Payroll');
+    expect(labels()).not.toContain('Coffee');
     expect(request).not.toHaveBeenCalled();
   } finally {
     delete NativeModules.DebtCloud;

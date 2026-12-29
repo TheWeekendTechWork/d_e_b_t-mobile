@@ -10,7 +10,6 @@ import {
 
 const tabs = ['Dashboard', 'Accounts', 'VisualAction', 'Transactions'] as const;
 type Tab = (typeof tabs)[number];
-export type Panel = 'Transactions' | 'Me?';
 
 function Icon({tab, active}: {tab: Tab; active: boolean}) {
   if (tab === 'Dashboard') {
@@ -45,7 +44,7 @@ export function Dock({
   active,
   onSelect,
 }: {
-  active: 'Dashboard' | 'Accounts' | 'VisualAction';
+  active: Tab;
   onSelect: (name: Tab) => void;
 }) {
   return (
@@ -82,14 +81,13 @@ export function Dock({
 
 export function InfoPanel({
   reminder,
-  panel,
+
   close,
 }: {
   reminder: {deadline: number; message: string} | null;
-  panel: Panel;
+
   close: () => void;
 }) {
-  const about = panel === 'Me?';
   return (
     <Modal transparent animationType="fade" onRequestClose={close} visible>
       <View style={s.overlay}>
@@ -100,48 +98,39 @@ export function InfoPanel({
         />
         <View style={s.sheet}>
           <ScrollView>
-            <Text style={s.eyebrow}>{about ? 'DEVELOPER' : 'D.E.B.T.'}</Text>
-            <Text style={s.title}>
-              {about ? 'Jairam@JAVV a.k.a JRM' : panel}
-            </Text>
-            {about ? (
-              <>
-                <Text style={s.copy}>Made in partnership with AI 🤖</Text>
-                <Text style={s.copy}>Inception: 29 December 2026</Text>
-                <Text style={s.guide}>Read-only access · 90 days</Text>
-                {reminder ? (
-                  <Text style={s.copy}>
-                    {reminder.message} ·{' '}
-                    {new Date(reminder.deadline).toLocaleDateString()}
-                  </Text>
-                ) : (
-                  <Text style={s.copy}>
-                    USB mode or token status unavailable
-                  </Text>
-                )}
-                <Text style={s.guide}>Renew with your Mac</Text>
-                <Text style={s.copy}>
-                  1. Connect the phone by USB and approve debugging on this
-                  trusted Mac. Keep the phone online.
-                </Text>
-                <Text style={s.copy}>
-                  2. In Terminal, sign in to the correct Turso organization with
-                  turso auth login if needed. Run these commands on your Mac.
-                </Text>
-                <Text selectable style={s.code}>
-                  {
-                    'cd ~/Desktop/personal_works/d_e_b_t-mobile\npython3 provision.py'
-                  }
-                </Text>
-                <Text style={s.copy}>
-                  3. Wait a few seconds, tap Refresh, then reopen Me? and check
-                  the new expiry. If unchanged, check adb devices and the
-                  desktop Turso profile. Never paste a token into chat.
-                </Text>
-              </>
+            <Text style={s.eyebrow}>DEVELOPER</Text>
+            <Text style={s.title}>Jairam@JAVV a.k.a JRM</Text>
+
+            <Text style={s.copy}>Made in partnership with AI 🤖</Text>
+            <Text style={s.copy}>Inception: 29 December 2026</Text>
+            <Text style={s.guide}>Read-only access · 90 days</Text>
+            {reminder ? (
+              <Text style={s.copy}>
+                {reminder.message} ·{' '}
+                {new Date(reminder.deadline).toLocaleDateString()}
+              </Text>
             ) : (
-              <Text style={s.copy}>Coming soon</Text>
+              <Text style={s.copy}>USB mode or token status unavailable</Text>
             )}
+            <Text style={s.guide}>Renew with your Mac</Text>
+            <Text style={s.copy}>
+              1. Connect the phone by USB and approve debugging on this trusted
+              Mac. Keep the phone online.
+            </Text>
+            <Text style={s.copy}>
+              2. In Terminal, sign in to the correct Turso organization with
+              turso auth login if needed. Run these commands on your Mac.
+            </Text>
+            <Text selectable style={s.code}>
+              {
+                'cd ~/Desktop/personal_works/d_e_b_t-mobile\npython3 provision.py'
+              }
+            </Text>
+            <Text style={s.copy}>
+              3. Wait a few seconds, tap Refresh, then reopen Me? and check the
+              new expiry. If unchanged, check adb devices and the desktop Turso
+              profile. Never paste a token into chat.
+            </Text>
           </ScrollView>
           <Pressable
             accessibilityRole="button"

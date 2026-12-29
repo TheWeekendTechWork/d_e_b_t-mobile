@@ -1,3 +1,4 @@
+import {Transactions} from './Transactions';
 import React, {useEffect, useState} from 'react';
 import {
   ActivityIndicator,
@@ -17,12 +18,14 @@ import {Accounts} from './Accounts';
 import {Dashboard, Snapshot} from './Dashboard';
 import {Ledger, money} from './ledger';
 
-import {Dock, InfoPanel, Panel} from './Navigation';
+import {Dock, InfoPanel} from './Navigation';
 import {renewal} from './renewal';
 import {readView} from './cloud';
 
 export default function App() {
-  const [selected, select] = useState<number | 'VisualAction'>();
+  const [selected, select] = useState<
+    number | 'VisualAction' | 'Transactions'
+  >();
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (selected === undefined) {
@@ -41,10 +44,11 @@ function Screen({
   initial,
   navigate,
 }: {
-  initial?: number | 'VisualAction';
-  navigate: (id?: number | 'VisualAction') => void;
+  initial?: number | 'VisualAction' | 'Transactions';
+  navigate: (id?: number | 'VisualAction' | 'Transactions') => void;
 }) {
-  const visual = initial === 'VisualAction';
+  const report = typeof initial === 'string';
+  const scroll = React.useRef<ScrollView>(null);
   const [ledger, setLedger] = useState<Ledger>();
   const [selected, select] = useState(initial);
   const [snapshot, setSnapshot] = useState<Snapshot>();
@@ -52,7 +56,7 @@ function Screen({
   const [failed, setFailed] = useState(false);
   const [expiry, setExpiry] = useState<number | null>(null);
   const reminder = expiry === null ? null : renewal(expiry);
-  const [panel, setPanel] = useState<Panel>();
+  const [panel, setPanel] = useState(false);
   const [revision, setRevision] = useState<{force: boolean} | null>(() =>
     AppState.currentState === 'background'
       ? null
@@ -134,7 +138,7 @@ function Screen({
           accessibilityLabel="Me?"
           accessibilityRole="button"
           style={s.me}
-          onPress={() => setPanel('Me?')}>
+          onPress={() => setPanel(true)}>
           <Text style={s.name}>Me?</Text>
         </Pressable>
         <Pressable
@@ -153,11 +157,13 @@ function Screen({
           accessibilityRole="button"
           accessibilityLabel="Renew token"
           style={s.notice}
-          onPress={() => setPanel('Me?')}>
+          onPress={() => setPanel(true)}>
           <Text style={s.warning}>{reminder.message} · Renewal guide →</Text>
         </Pressable>
       )}
       <ScrollView
+        ref={scroll}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={s.body}
         refreshControl={
           <RefreshControl
@@ -184,11 +190,7 @@ function Screen({
           </Pressable>
         )}
         <Text style={s.title}>
-          {initial === undefined
-            ? 'Dashboard'
-            : visual
-            ? 'VisualAction'
-            : 'Accounts'}
+          {initial === undefined ? 'Dashboard' : report ? initial : 'Accounts'}
         </Text>
         {snapshot && <Dashboard data={snapshot} open={navigate} />}
         {loading && !snapshot && !ledger && (
@@ -213,24 +215,31 @@ function Screen({
           </View>
         )}
         {ledger &&
-          visual &&
+          report &&
           (ledger.workspace ? (
-            <VisualAction data={ledger.workspace} />
+            initial === 'Transactions' ? (
+              <Transactions
+                data={ledger.workspace}
+                top={() => scroll.current?.scrollTo({y: 0, animated: false})}
+              />
+            ) : (
+              <VisualAction data={ledger.workspace} />
+            )
           ) : (
             <Text style={s.meta}>
-              VisualAction needs a full Turso snapshot. Connect to Turso and tap
+              {initial} needs a full Turso snapshot. Connect to Turso and tap
               Refresh.
             </Text>
           ))}
-        {ledger?.workspace && !visual && (
+        {ledger?.workspace && !report && (
           <Accounts data={ledger.workspace} initial={initial ?? 0} />
         )}
-        {!visual && ledger && !ledger.workspace && !account && (
+        {!report && ledger && !ledger.workspace && !account && (
           <Text style={s.meta}>
             No active accounts. Add one on desktop, then pull down to refresh.
           </Text>
         )}
-        {!visual && account && !ledger?.workspace && (
+        {!report && account && !ledger?.workspace && (
           <>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
               {ledger?.accounts.map(a => (
@@ -282,11 +291,7 @@ function Screen({
       </ScrollView>
       <Dock
         active={
-          initial === undefined
-            ? 'Dashboard'
-            : visual
-            ? 'VisualAction'
-            : 'Accounts'
+          initial === undefined ? 'Dashboard' : report ? initial : 'Accounts'
         }
         onSelect={name => {
           if (name === 'Dashboard') {
@@ -294,23 +299,15 @@ function Screen({
               navigate();
             }
           } else if (name === 'Accounts') {
-            if (initial === undefined || visual) {
+            if (initial === undefined || report) {
               navigate(0);
             }
-          } else if (name === 'VisualAction') {
-            navigate(name);
           } else {
-            setPanel(name);
+            navigate(name);
           }
         }}
       />
-      {panel && (
-        <InfoPanel
-          reminder={reminder}
-          panel={panel}
-          close={() => setPanel(undefined)}
-        />
-      )}
+      {panel && <InfoPanel reminder={reminder} close={() => setPanel(false)} />}
     </View>
   );
 }
