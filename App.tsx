@@ -7,7 +7,7 @@ import {
   usePage,
   WindowBounds,
 } from './Adaptive';
-import {Transactions} from './Transactions';
+import {Transactions as TransactionsView} from './Transactions';
 import React, {useEffect, useState} from 'react';
 import {
   ActivityIndicator,
@@ -23,14 +23,21 @@ import {
   Text,
   View,
 } from 'react-native';
-import {VisualAction} from './VisualAction';
-import {Accounts} from './Accounts';
-import {Dashboard, Snapshot, loadSnapshot} from './Dashboard';
+import {VisualAction as VisualActionView} from './VisualAction';
+import {Accounts as AccountsView} from './Accounts';
+import {Dashboard as DashboardView, Snapshot, loadSnapshot} from './Dashboard';
 import {Ledger, money, loadLedger} from './ledger';
 
 import {Dock, InfoPanel} from './Navigation';
 import {renewal} from './renewal';
 import {readCloud} from './cloud';
+
+// The dock updates immediately while the current screen fades out. Keep
+// unchanged reports and transaction rows out of that render.
+const Dashboard = React.memo(DashboardView);
+const Accounts = React.memo(AccountsView);
+const VisualAction = React.memo(VisualActionView);
+const Transactions = React.memo(TransactionsView);
 
 export default function App() {
   const [selected, select] = useState<
@@ -67,6 +74,10 @@ function Screen({
   const title =
     initial === undefined ? 'Dashboard' : report ? initial : 'Accounts';
   const scroll = React.useRef<ScrollView>(null);
+  const scrollToTop = React.useCallback(
+    () => scroll.current?.scrollTo({y: 0, animated: false}),
+    [],
+  );
   const [views, setViews] = useState<{
     snapshot?: Snapshot;
     ledger?: Ledger;
@@ -191,7 +202,9 @@ function Screen({
   const account =
     ledger?.accounts.find(a => a.id === selected) ?? ledger?.accounts[0];
   const entries =
-    ledger?.entries.filter(e => e.account_id === account?.id) ?? [];
+    ledger && !ledger.workspace && !report
+      ? ledger.entries.filter(e => e.account_id === account?.id)
+      : [];
   return (
     <View style={[s.page, rail && s.rail]}>
       <View style={[s.main, !rail && s.center]}>
@@ -289,12 +302,7 @@ function Screen({
                 report &&
                 (ledger.workspace ? (
                   initial === 'Transactions' ? (
-                    <Transactions
-                      data={ledger.workspace}
-                      top={() =>
-                        scroll.current?.scrollTo({y: 0, animated: false})
-                      }
-                    />
+                    <Transactions data={ledger.workspace} top={scrollToTop} />
                   ) : (
                     <VisualAction data={ledger.workspace} />
                   )
