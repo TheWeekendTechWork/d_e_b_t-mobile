@@ -12,7 +12,7 @@
     "image-size": "file:tools/metro-image-size",
     "papaparse": "^5.7.2",
     "react": "19.0.0",
-    "react-native": "0.78.3",
+    "react-native": "0.89.1",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
