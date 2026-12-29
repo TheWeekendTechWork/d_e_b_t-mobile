@@ -1,7 +1,7 @@
 import type {Audit} from './accountModel';
 import {NativeModules} from 'react-native';
-import {loadSnapshot, Snapshot} from './Dashboard';
-import {loadLedger, Ledger} from './ledger';
+import type {Snapshot} from './Dashboard';
+import type {Ledger} from './ledger';
 
 type CloudAccount = Omit<Snapshot['accounts'][number], 'schedules'> & {
   account_type: string;
@@ -60,6 +60,8 @@ function schedules(a: CloudAccount, today: string, horizon = 30) {
     },
   );
 }
+export function convert(data: CloudData, details: true): Ledger;
+export function convert(data: CloudData, details: false): Snapshot;
 export function convert(data: CloudData, details: boolean): Ledger | Snapshot {
   const accounts = data.accounts.sort(
     (a, b) => b.balance - a.balance || a.id - b.id,
@@ -116,23 +118,18 @@ export function convert(data: CloudData, details: boolean): Ledger | Snapshot {
     ),
   };
 }
-export async function readView(
-  details: boolean,
-  force: boolean,
-  signal: AbortSignal,
-) {
+// Parse the encrypted snapshot once per refresh. Both views share the same
+// transaction arrays and are released with the unlocked React tree.
+export async function readCloud(force: boolean) {
   const raw = await NativeModules.DebtCloud?.snapshot(force);
-  if (raw) {
-    const data: CloudData = JSON.parse(raw);
-    return {
-      view: convert(data, details),
-      updated: data.updated,
-      stale: !!data.stale,
-    };
+  if (!raw) {
+    return null;
   }
+  const data: CloudData = JSON.parse(raw);
   return {
-    view: await (details ? loadLedger(signal) : loadSnapshot(signal)),
-    updated: 0,
-    stale: false,
+    snapshot: convert(data, false),
+    ledger: convert(data, true),
+    updated: data.updated,
+    stale: !!data.stale,
   };
 }

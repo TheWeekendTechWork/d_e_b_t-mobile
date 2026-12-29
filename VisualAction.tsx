@@ -1,3 +1,4 @@
+import {AccountPicker} from './AccountPicker';
 import {FitText, Sheet, useLayout, Reveal} from './Adaptive';
 import React, {useEffect, useMemo, useState} from 'react';
 import {
@@ -834,10 +835,6 @@ export function VisualAction({data}: {data: Workspace}) {
     [to, end] = useState(data.today);
   const [tab, select] = useState(sections[0]);
   const [dialog, show] = useState<{title: string; items: Entries}>();
-  const options = [
-    'All accounts',
-    ...data.accounts.map(a => a.name + (a.archived ? ' (archived)' : '')),
-  ];
   const idx = data.accounts.findIndex(a => a.id === account);
   const all = useMemo(
     () => transactions(idx < 0 ? data.accounts : [data.accounts[idx]]),
@@ -862,10 +859,11 @@ export function VisualAction({data}: {data: Workspace}) {
   const key = account + '-' + first + '-' + last;
   return (
     <>
-      <Choices
-        values={options}
-        selected={options[idx + 1]}
-        choose={v => pick(data.accounts[options.indexOf(v) - 1]?.id ?? 0)}
+      <AccountPicker
+        accounts={data.accounts}
+        selected={account}
+        all="All accounts"
+        choose={id => pick(id ?? 0)}
       />
       <Choices values={periods} selected={period} choose={choose} />
       {period === 'Custom' && (
@@ -896,7 +894,11 @@ export function VisualAction({data}: {data: Workspace}) {
         <>
           <Text style={s.note}>
             {first} – {last} ·{' '}
-            {idx < 0 ? 'Includes archived accounts' : options[idx + 1]}
+            {idx < 0
+              ? 'Includes archived accounts'
+              : data.accounts[idx].archived
+              ? 'Archived account'
+              : 'Active account'}
           </Text>
           <View style={s.tabs}>
             {sections.map(name => (
