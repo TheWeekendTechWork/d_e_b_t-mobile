@@ -10,7 +10,7 @@ import {
 
 const tabs = ['Dashboard', 'Accounts', 'VisualAction', 'Transactions'] as const;
 type Tab = (typeof tabs)[number];
-export type Panel = Exclude<Tab, 'Dashboard' | 'Accounts'> | 'Me?';
+export type Panel = 'Transactions' | 'Me?';
 
 function Icon({tab, active}: {tab: Tab; active: boolean}) {
   if (tab === 'Dashboard') {
@@ -33,7 +33,7 @@ function Icon({tab, active}: {tab: Tab; active: boolean}) {
     return (
       <View style={s.bars}>
         {[9, 19, 14].map(height => (
-          <View key={height} style={[s.bar, {height}]} />
+          <View key={height} style={[s.bar, {height}, active && s.tileWhite]} />
         ))}
       </View>
     );
@@ -45,7 +45,7 @@ export function Dock({
   active,
   onSelect,
 }: {
-  active: 'Dashboard' | 'Accounts';
+  active: 'Dashboard' | 'Accounts' | 'VisualAction';
   onSelect: (name: Tab) => void;
 }) {
   return (

@@ -32,7 +32,12 @@ export type Audit = {id: number; account: number; created: string} & (
       };
     }
 );
-export type Workspace = {today: string; accounts: Bank[]; events?: Audit[]};
+export type Workspace = {
+  catalog?: [number, string, string][];
+  today: string;
+  accounts: Bank[];
+  events?: Audit[];
+};
 export function history(a: Bank): History {
   const daily = new Map<string, History['days'][number]>();
   let opening = a.balance;

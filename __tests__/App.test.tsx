@@ -229,7 +229,7 @@ test('dock and developer panels keep the dashboard loaded', async () => {
     act(async () => {
       app.root.findByProps({accessibilityLabel}).props.onPress();
     });
-  for (const name of ['VisualAction', 'Transactions']) {
+  for (const name of ['Transactions']) {
     await tap(name);
     expect(labels()).toContain('Coming soon');
     expect(labels()).toContain('123.45');

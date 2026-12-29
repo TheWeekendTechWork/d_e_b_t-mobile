@@ -5,6 +5,7 @@ import {loadLedger, Ledger} from './ledger';
 
 type CloudAccount = Omit<Snapshot['accounts'][number], 'schedules'> & {
   account_type: string;
+  catalog?: [number, string, string][];
   archived?: number;
   baseline?: number;
   baselineAt?: string;
@@ -81,6 +82,7 @@ export function convert(data: CloudData, details: boolean): Ledger | Snapshot {
       ? {
           today: data.today,
           events: data.events,
+          catalog: accounts.find(a => a.catalog)?.catalog,
           accounts: accounts.map(a => ({
             id: a.id,
             name: a.name,

@@ -12,6 +12,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import {VisualAction} from './VisualAction';
 import {Accounts} from './Accounts';
 import {Dashboard, Snapshot} from './Dashboard';
 import {Ledger, money} from './ledger';
@@ -21,7 +22,7 @@ import {renewal} from './renewal';
 import {readView} from './cloud';
 
 export default function App() {
-  const [selected, select] = useState<number>();
+  const [selected, select] = useState<number | 'VisualAction'>();
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (selected === undefined) {
@@ -40,9 +41,10 @@ function Screen({
   initial,
   navigate,
 }: {
-  initial?: number;
-  navigate: (id?: number) => void;
+  initial?: number | 'VisualAction';
+  navigate: (id?: number | 'VisualAction') => void;
 }) {
+  const visual = initial === 'VisualAction';
   const [ledger, setLedger] = useState<Ledger>();
   const [selected, select] = useState(initial);
   const [snapshot, setSnapshot] = useState<Snapshot>();
@@ -182,7 +184,11 @@ function Screen({
           </Pressable>
         )}
         <Text style={s.title}>
-          {initial === undefined ? 'Dashboard' : 'Accounts'}
+          {initial === undefined
+            ? 'Dashboard'
+            : visual
+            ? 'VisualAction'
+            : 'Accounts'}
         </Text>
         {snapshot && <Dashboard data={snapshot} open={navigate} />}
         {loading && !snapshot && !ledger && (
@@ -206,15 +212,25 @@ function Screen({
             </Pressable>
           </View>
         )}
-        {ledger?.workspace && (
+        {ledger &&
+          visual &&
+          (ledger.workspace ? (
+            <VisualAction data={ledger.workspace} />
+          ) : (
+            <Text style={s.meta}>
+              VisualAction needs a full Turso snapshot. Connect to Turso and tap
+              Refresh.
+            </Text>
+          ))}
+        {ledger?.workspace && !visual && (
           <Accounts data={ledger.workspace} initial={initial ?? 0} />
         )}
-        {ledger && !ledger.workspace && !account && (
+        {!visual && ledger && !ledger.workspace && !account && (
           <Text style={s.meta}>
             No active accounts. Add one on desktop, then pull down to refresh.
           </Text>
         )}
-        {account && !ledger?.workspace && (
+        {!visual && account && !ledger?.workspace && (
           <>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
               {ledger?.accounts.map(a => (
@@ -265,16 +281,24 @@ function Screen({
         )}
       </ScrollView>
       <Dock
-        active={initial === undefined ? 'Dashboard' : 'Accounts'}
+        active={
+          initial === undefined
+            ? 'Dashboard'
+            : visual
+            ? 'VisualAction'
+            : 'Accounts'
+        }
         onSelect={name => {
           if (name === 'Dashboard') {
             if (initial !== undefined) {
               navigate();
             }
           } else if (name === 'Accounts') {
-            if (initial === undefined) {
+            if (initial === undefined || visual) {
               navigate(0);
             }
+          } else if (name === 'VisualAction') {
+            navigate(name);
           } else {
             setPanel(name);
           }

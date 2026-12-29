@@ -9,8 +9,8 @@ class SnapshotTest(unittest.TestCase):
         query = (Path(__file__).parent / "android/app/src/main/assets/snapshot.sql").read_text()
         db = sqlite3.connect(":memory:")
         db.executescript("""
-        CREATE TABLE categories(id,parent_id,name_normalized);
-        INSERT INTO categories VALUES(1,NULL,'salary'),(2,NULL,'food'),(3,2,'coffee');
+        CREATE TABLE categories(id,parent_id,name_normalized,name,is_active);
+        INSERT INTO categories VALUES(1,NULL,'salary','Salary',1),(2,NULL,'food','Food',1),(3,2,'coffee','Coffee',0);
         CREATE TABLE accounts(id, name, account_type, baseline_balance, baseline_at);
         INSERT INTO accounts VALUES(1,'Bank','BANK',100,'2026-01-02'), (2,'Old','CASH',10,'2025-01-01');
         CREATE TABLE ledger_transactions(id,account_id,transaction_date,occurred_at,description,
@@ -33,4 +33,5 @@ class SnapshotTest(unittest.TestCase):
         self.assertEqual([t['id'] for t in a['recent']], [2, 1])
         self.assertEqual(len(a['history']), 3)
         self.assertEqual({t[0]: t[7] for t in a["activity"]}, {1:"Income",2:"Expenditure",3:"Other credit"})
+        self.assertEqual(sorted(x[1] for x in a['catalog']), ['Food', 'Salary'])
         db.close()

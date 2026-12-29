@@ -45,7 +45,9 @@ object Cloud {
         require(json.getString("token").isNotBlank())
         json.put("issued",System.currentTimeMillis())
         val result = fetch(c, json)
-        check(prefs(c).edit().clear().putString("access",seal(json.toString()))
+        val editor = prefs(c).edit()
+        if (read(c, "access")?.optString("host") != json.getString("host")) editor.clear()
+        check(editor.putString("access",seal(json.toString()))
             .putString("snapshot",seal(result.toString())).commit())
     }
     // Read only the expiry for reminders. Turso still validates the bearer token.
@@ -58,6 +60,19 @@ object Cloud {
         }.getOrNull()
         val issued = access.optLong("issued", 0)
         return (expiry ?: if (issued > 0) issued + 90L * 86400000 else 0L).toDouble()
+    }
+    @Synchronized fun limits(c: Context, scope: String, changes: String?): String {
+        require(scope.matches(Regex("(all|[0-9]+)-[0-9]{4}-(0[1-9]|1[0-2])")))
+        val key = "limits." + scope
+        if (changes != null) {
+            require(changes.length <= 65536)
+            val limits = JSONObject(changes)
+            for (id in limits.keys()) {
+                require(id.matches(Regex("[0-9]+")) && limits.getLong(id) in 1..999999999999L)
+            }
+            check(prefs(c).edit().putString(key, seal(limits.toString())).commit())
+        }
+        return read(c,key)?.toString() ?: "{}"
     }
     private fun today() = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
     private fun fetch(c: Context, access: JSONObject): JSONObject {
@@ -123,6 +138,15 @@ object Cloud {
 class CloudModule(private val c: ReactApplicationContext): ReactContextBaseJavaModule(c) {
     private val executor = Executors.newSingleThreadExecutor()
     override fun getName() = "DebtCloud"
+    @ReactMethod fun limits(scope: String, changes: String?, promise: Promise) {
+        executor.execute {
+            try {
+                check((c.currentActivity as? MainActivity)?.unlocked == true)
+                check(c.lifecycleState == com.facebook.react.common.LifecycleState.RESUMED)
+                promise.resolve(Cloud.limits(c,scope,changes))
+            } catch (_: Exception) { promise.reject("LIMITS","Budget storage unavailable") }
+        }
+    }
     @ReactMethod fun expiry(promise: Promise) {
         executor.execute {
             try { promise.resolve(Cloud.expiry(c)) }
@@ -141,5 +165,5 @@ class CloudModule(private val c: ReactApplicationContext): ReactContextBaseJavaM
 }
 class CloudPackage: ReactPackage {
     override fun createNativeModules(c: ReactApplicationContext) = listOf<NativeModule>(CloudModule(c))
-    override fun createViewManagers(c: ReactApplicationContext) = emptyList<ViewManager<*,*>>()
+    override fun createViewManagers(c: ReactApplicationContext) = listOf<ViewManager<*,*>>(FlowChartManager())
 }

@@ -17,6 +17,8 @@ WITH RECURSIVE rules AS (
 )
 SELECT json_object(
  'id',a.id,'name',a.name,'account_type',a.account_type,
+ 'catalog',CASE WHEN a.id=(SELECT min(id) FROM accounts) THEN
+    (SELECT json_group_array(json_array(c.id,c.name,t.purpose)) FROM categories c JOIN tree t ON c.id=t.id WHERE c.is_active=1) END,
  'archived',a.archived,'baselineAt',a.baseline_at,
  'baseline',CAST(ROUND(a.baseline_balance*100) AS INTEGER),
  'balance',CAST(ROUND(a.baseline_balance*100) AS INTEGER) +
