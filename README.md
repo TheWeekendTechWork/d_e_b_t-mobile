@@ -80,14 +80,15 @@ and latest 20 transactions. Refresh over Turso for the full Accounts page.
 ## VisualAction
 
 Select an account or use All accounts (including archived accounts) and
-choose a date range. The default covers 30 days. Swipe the section bar to
-reach each view. Android Back returns home. Transactions in the dock remains
+choose a date range. The default covers 30 days. Tap any of the five visible
+section tabs. Android Back returns home. Transactions in the dock remains
 a placeholder. VisualAction uses the full Turso snapshot, including cached
 data when offline. The smaller USB view lacks the required history.
 
 - Cash flow shows credit and debit bars, cumulative net movement, the largest
   debit day, a local TextRank summary and weekday forecasts over 7, 14 or 30
-  days. Forecasts are estimates of movement, not account balances.
+  days. The chart starts at the latest activity. Tap a bar for that period
+  or a cumulative point for all entries through that date. Forecasts are estimates of movement, not account balances.
 - Allocation uses an Android Canvas Sankey diagram and category rankings.
   Select a purpose to filter the rankings. Tap a category to inspect entries.
 - Patterns compares the preceding period and shows merchant totals, category

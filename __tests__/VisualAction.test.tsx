@@ -88,15 +88,13 @@ test('merchant history, unambiguous suggestions, outliers and cadence', () => {
   expect(result.merchants[0].amount).toBe(60000);
   expect(result.suggestions.map(t => t.category)).toEqual(['Food', 'Delivery']);
   expect(result.anomalies[0].baseline).toBe(1000);
-  const list = entries
-    .slice(0, 3)
-    .map((t, i) => ({
-      ...t,
-      description: 'Rent',
-      date: ['2026-10-01', '2026-11-01', '2026-12-01'][i],
-      kind: 'Expenditure',
-      amount: -50000,
-    }));
+  const list = entries.slice(0, 3).map((t, i) => ({
+    ...t,
+    description: 'Rent',
+    date: ['2026-10-01', '2026-11-01', '2026-12-01'][i],
+    kind: 'Expenditure',
+    amount: -50000,
+  }));
   expect(
     signals(list, '2026-12-01', data.today, new Set()).recurring[0].interval,
   ).toBe('Monthly');
@@ -122,6 +120,19 @@ test('filters, transaction details, calendar and local budget operate without ne
       );
     };
     expect(labels()).toContain('Cash flow forecast');
+    const close = async () =>
+      act(async () =>
+        app.root
+          .findAllByType(Text)
+          .find(x => x.props.children === 'Close')!
+          .props.onPress(),
+      );
+    await press('Period ending 2026-12-11');
+    expect(labels()).toContain('UPI/DR/Cafe/123456');
+    await close();
+    await press('Cumulative to 2026-12-11');
+    expect(labels()).toContain('UPI/DR/Cafe/123456');
+    await close();
     await press('Allocation');
     await press('Expenditure');
     expect(labels()).toContain('Expenditure by category');
@@ -131,12 +142,7 @@ test('filters, transaction details, calendar and local budget operate without ne
     await press('Calendar');
     await press('2026-12-11 · ₹500.00');
     expect(labels()).toContain('UPI/DR/Cafe/123456');
-    await act(async () =>
-      app.root
-        .findAllByType(Text)
-        .find(x => x.props.children === 'Close')!
-        .props.onPress(),
-    );
+    await close();
     await press('Budgets');
     await act(async () =>
       app.root

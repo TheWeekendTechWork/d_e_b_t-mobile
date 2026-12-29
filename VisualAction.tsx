@@ -145,12 +145,25 @@ function Details({
     </Modal>
   );
 }
+const bucketWidth = 38;
 function Flow({stats: v, open}: Section) {
   const [index, focus] = useState(-1);
   const [horizon, setHorizon] = useState('30 days');
   const forecast = project(v.days, v.first, v.last, parseInt(horizon, 10));
   const high = Math.max(1, ...v.buckets.flatMap(b => [b.incoming, b.outgoing]));
-  const chosen = v.buckets[index] ?? v.buckets[v.buckets.length - 1];
+  const latest = v.days[v.days.length - 1]?.date ?? v.last;
+  const active = index >= 0 ? index : v.buckets.findIndex(b => b.end >= latest);
+  const chosen = v.buckets[active] ?? v.buckets[v.buckets.length - 1];
+  const plot = React.useRef<ScrollView>(null);
+  const [width, measure] = useState(0);
+  useEffect(() => {
+    if (width) {
+      plot.current?.scrollTo({
+        x: Math.max(0, (active + 0.5) * bucketWidth - width / 2),
+        animated: false,
+      });
+    }
+  }, [active, width]);
   const label =
     chosen.start === chosen.end
       ? chosen.end
@@ -191,13 +204,23 @@ function Flow({stats: v, open}: Section) {
           value={Math.round(v.outgoing / v.length)}
         />
         <Text style={s.note}>Green above · Credits Orange below · Debits</Text>
-        <ScrollView horizontal contentContainerStyle={s.plot}>
+        <ScrollView
+          horizontal
+          ref={plot}
+          onLayout={event => measure(event.nativeEvent.layout.width)}
+          contentContainerStyle={s.plot}>
           {v.buckets.map((b, i) => (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={'Period ending ' + b.end}
               key={b.end}
-              onPress={() => focus(i)}
+              onPress={() => {
+                focus(i);
+                open(
+                  b.start === b.end ? b.end : b.start + ' – ' + b.end,
+                  v.rows.filter(t => t.date >= b.start && t.date <= b.end),
+                );
+              }}
               style={[s.bucket, b === chosen && s.focus]}>
               <View style={s.above}>
                 <View style={[s.credit, {height: (72 * b.incoming) / high}]} />
@@ -258,7 +281,13 @@ function Flow({stats: v, open}: Section) {
                 accessibilityLabel={'Cumulative to ' + b.end}
                 key={b.end}
                 style={[s.flex, chosen === b && s.focus]}
-                onPress={() => focus(i)}
+                onPress={() => {
+                  focus(i);
+                  open(
+                    'Through ' + b.end,
+                    v.rows.filter(t => t.date <= b.end),
+                  );
+                }}
               />
             ))}
           </View>
@@ -873,7 +902,21 @@ export function VisualAction({data}: {data: Workspace}) {
             {first} – {last} ·{' '}
             {idx < 0 ? 'Includes archived accounts' : options[idx + 1]}
           </Text>
-          <Choices values={sections} selected={tab} choose={select} />
+          <View style={s.tabs}>
+            {sections.map(name => (
+              <Pressable
+                key={name}
+                accessibilityLabel={name}
+                accessibilityRole="tab"
+                accessibilityState={{selected: tab === name}}
+                onPress={() => select(name)}
+                style={[s.tab, tab === name && s.activeTab]}>
+                <Text style={[s.tabLabel, tab === name && s.light]}>
+                  {name}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
           {tab === 'Budgets' ? (
             <Budgets
               key={key}
@@ -959,8 +1002,20 @@ const s = StyleSheet.create({
   light: {color: '#D6F0DF'},
   total: {fontSize: 32, fontWeight: '700', color: 'white', marginVertical: 10},
   modal: {backgroundColor: 'white', flex: 1, padding: 20},
+  tabs: {flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 10},
+  tab: {
+    flexGrow: 1,
+    flexBasis: '30%',
+    minWidth: 92,
+    minHeight: 48,
+    justifyContent: 'center',
+    backgroundColor: '#EAF4EB',
+    borderRadius: 12,
+  },
+  activeTab: {backgroundColor: '#0F5526'},
+  tabLabel: {textAlign: 'center', color: '#146B32', fontWeight: '700'},
   plot: {flexGrow: 1, justifyContent: 'space-around', paddingVertical: 10},
-  bucket: {width: 38, paddingHorizontal: 3, borderRadius: 8},
+  bucket: {width: bucketWidth, paddingHorizontal: 3, borderRadius: 8},
   focus: {backgroundColor: 'rgba(20,107,50,0.12)'},
   above: {height: 75, justifyContent: 'flex-end'},
   below: {height: 75, borderTopWidth: 1, borderColor: '#819189'},
